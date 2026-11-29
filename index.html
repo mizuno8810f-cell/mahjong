@@ -106,7 +106,7 @@ main[hidden]{display:none}
 .roombar .btn{background:transparent;color:#fff;border:1.5px solid #ffffffb3}
 .rb-acts{margin-left:auto;display:flex;gap:6px}
 .sync{font-size:12px;opacity:.9}
-.lk{outline:2px dashed var(--red)!important;outline-offset:-2px;opacity:.55;cursor:not-allowed}
+.ed{outline:2px dashed var(--acc)!important;outline-offset:-2px}
 #m-home{grid-template-columns:minmax(0,1fr);max-width:560px}
 #create{background:var(--acc);color:#fff;width:100%}
 main[hidden]{display:none}
@@ -393,16 +393,23 @@ document.addEventListener('focusout',e=>{if(e.target.tagName==='INPUT'&&e.target
 document.addEventListener('click',e=>{if(!e.target.closest('.sign,.gsg'))return;
   setTimeout(()=>{const a=document.activeElement;if(lastIn&&document.contains(lastIn)&&Date.now()-blurT<800&&(!a||a.tagName!=='INPUT'))lastIn.focus()},0)});
 function fb(t){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();$('#cmsg').textContent=ok?'コピーしました':'コピーできませんでした。表を長押しで選択してください'}
-// ===== 卓（部屋）の共有：Supabase（項目ごとに保存・リアルタイム反映・編集中ロック） =====
+// ===== 卓（部屋）の共有：Supabase =====
+// ・入力は項目ごとに保存。オンライン中は後から保存したほうが有効
+// ・電波がないとき／送れなかったときは端末にためておき、つながったら送る。
+//   このとき、入力した時点で知っていた値（base）からDBの値が変わっていたら送らない（新しい情報を優先）
+// ・ほかの人が編集中の欄は点線で表示（編集は止めない）
 const SB_URL='https://atmkflbtpeuyciljwtzp.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bWtmbGJ0cGV1eWNpbGp3dHpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTYyMTQsImV4cCI6MjEwMzU3MjIxNH0.2c2uf-MqsUIzDZh3hzGPIBGWeChCuE6tsoMaKHYqmIY';
 const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY):null;
 const pad=n=>String(n).padStart(4,'0');
 const me=nid();
-let room=null,synced={},chan=null,locks={},pend={},ptimer=0,applyT=0;
+let room=null,synced={},srv={},pend={},chan=null,editing={},ptimer=0,applyT=0,sending=false;
 const eq=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
 const SCAL=['rateMode','custom','fee','weightOn','exOn','exPayer','unit'],PF=['name','sign','score','paid','weight'],IF=['label','amount','payer'];
 const homeMsg=t=>{$('#homemsg').textContent=t};
 const setSync=t=>{$('#sync').textContent=t};
+const PKEY=()=>'mj-pend-'+room;
+const keepPend=()=>{try{Object.keys(pend).length?localStorage.setItem(PKEY(),JSON.stringify(pend)):localStorage.removeItem(PKEY())}catch(e){}};
+const isNet=err=>!navigator.onLine||/fetch|network|Load failed/i.test(String(err&&(err.message||err)));
 // 状態 S ⇔ 項目ごとの {key: value}
 function flat(st){const m={};SCAL.forEach(k=>m[k]=st[k]??null);m['order:players']=st.players.map(p=>p.id);
   st.players.forEach(p=>{PF.forEach(f=>m[`p:${p.id}:${f}`]=p[f]??null);
@@ -413,13 +420,28 @@ function unflat(m){const st=fresh();SCAL.forEach(k=>{if(m[k]!=null)st[k]=m[k]});
     const io=m[`order:items:${id}`];if(io)p.items=io.map(iid=>({id:iid,label:m[`i:${id}:${iid}:label`]??'',amount:m[`i:${id}:${iid}:amount`]??'',payer:m[`i:${id}:${iid}:payer`]??'fee'}));return p});
   if(!st.players.length)st.players=fresh().players;
   st.games=(m['order:games']||[]).map(gid=>{const g={id:gid,s:{}},pre=`g:${gid}:`;for(const k in m)if(k.startsWith(pre)&&m[k])g.s[k.slice(pre.length)]=m[k];return g});return st}
-// 自分の変更 → 変わった項目だけ保存
+// 自分の変更 → 変わった項目を送信待ちに入れる（base＝入力した時点で知っていたDBの値）
 function push(){const m=flat(S);for(const k in synced)if(!(k in m)&&synced[k]!==null)m[k]=null;
-  let n=0;for(const k in m)if(!eq(m[k],synced[k])){synced[k]=m[k]??null;pend[k]=m[k]??null;n++}
-  if(n){clearTimeout(ptimer);ptimer=setTimeout(flush,250);setSync('保存中…')}}
-async function flush(){ptimer=0;const r=room,now=new Date().toISOString(),rows=Object.entries(pend).map(([key,value])=>({room_id:r,key,value,updated_at:now}));pend={};if(!rows.length||!r)return;
-  const {error}=await sb.from('mj_cells').upsert(rows);setSync(error?'⚠ 保存できませんでした':'同期済み ✓')}
-// 他の人の変更 → 値だけなら該当欄を書き換え、構成の変更なら描き直し
+  let n=0;for(const k in m)if(!eq(m[k],synced[k])){const v=m[k]??null;synced[k]=v;
+    if(pend[k])pend[k].v=v;else pend[k]={v,base:srv[k]??null,off:!navigator.onLine};if(!navigator.onLine)pend[k].off=true;n++}
+  if(n){keepPend();clearTimeout(ptimer);ptimer=setTimeout(flush,250);setSync(navigator.onLine?'保存中…':'オフライン：つながったら同期します')}}
+async function flush(){ptimer=0;if(!room||sending)return;const ks=Object.keys(pend);if(!ks.length)return;
+  if(!navigator.onLine){ks.forEach(k=>pend[k].off=true);keepPend();setSync('オフライン：つながったら同期します');return}
+  sending=true;const r=room,sent={};ks.forEach(k=>sent[k]={...pend[k]});
+  const done=k=>{srv[k]=sent[k].v;if(pend[k]&&eq(pend[k].v,sent[k].v))delete pend[k];else if(pend[k]){pend[k].base=sent[k].v;pend[k].off=false}};
+  let err=null,dropped=0;
+  try{
+    const on=ks.filter(k=>!sent[k].off),off=ks.filter(k=>sent[k].off);
+    if(on.length){const now=new Date().toISOString();const {error}=await sb.from('mj_cells').upsert(on.map(k=>({room_id:r,key:k,value:sent[k].v,updated_at:now})));if(error)throw error;on.forEach(done)}
+    if(off.length){const {data,error}=await sb.rpc('mj_put_if',{p_room:r,p_rows:off.map(k=>({key:k,base:sent[k].base,value:sent[k].v}))});if(error)throw error;
+      const rej={};(data||[]).forEach(x=>rej[x.key]=x.value??null);
+      off.forEach(k=>{if(k in rej){srv[k]=rej[k];if(pend[k]&&eq(pend[k].v,sent[k].v)){delete pend[k];synced[k]=rej[k];dropped++;if(!patch(k,rej[k]))scheduleFull()}}else done(k)})}
+  }catch(e){err=e}
+  sending=false;keepPend();if(room!==r)return;
+  if(err){if(isNet(err)){ks.forEach(k=>{if(pend[k])pend[k].off=true});keepPend();setSync('オフライン：つながったら同期します')}else setSync('⚠ 保存できませんでした');return}
+  if(dropped){calc();calcG();setSync(`⚠ オフライン中の変更 ${dropped} 件は、ほかの人の更新のほうが新しいため反映しませんでした`)}else setSync('同期済み ✓');
+  if(Object.keys(pend).length&&!ptimer)ptimer=setTimeout(flush,250)}
+// 他の人の変更 → 値だけなら該当欄を書き換え、構成の変更なら描き直し（入力中の欄は書き換えない）
 function patch(key,v){const a=key.split(':');
   if(key==='custom'||key==='fee'){S[key]=v??'';const el=$('#'+key);if(el&&document.activeElement!==el)el.value=S[key];if(key==='custom'&&document.activeElement!==el)rRate();return true}
   if(key==='unit'||key==='rateMode'){S[key]=v;rRate();rUnit();return true}
@@ -431,46 +453,56 @@ function patch(key,v){const a=key.split(':');
   if(a[0]==='i'){const p=S.players.find(p=>p.id===a[1]),it=p&&(p.items||[]).find(i=>i.id===a[2]);if(!it)return false;it[a[3]]=v??(a[3]==='payer'?'fee':'');
     const el=document.querySelector(`[data-k="${{label:'ilabel',amount:'iamt',payer:'ipayer'}[a[3]]}"][data-i="${it.id}"]`);if(el&&document.activeElement!==el)el.value=it[a[3]];return true}
   return false}
-function onRemote(key,v){if(key in pend||eq(synced[key],v))return;synced[key]=v??null;
-  if(patch(key,v)){calc();calcG()}else{clearTimeout(applyT);applyT=setTimeout(fullApply,80)}}
-function fullApply(){const a=document.activeElement,k=a&&a.tagName!=='BUTTON'&&lockKey(a);let sel=null;try{sel=a.selectionStart}catch(e){}
+const scheduleFull=()=>{clearTimeout(applyT);applyT=setTimeout(fullApply,80)};
+function onRemote(key,v){srv[key]=v??null;if(key in pend||eq(synced[key],v))return;synced[key]=v??null;
+  if(patch(key,v)){calc();calcG()}else scheduleFull()}
+function fullApply(){const a=document.activeElement,k=a&&a.tagName!=='BUTTON'&&editKey(a);let sel=null;try{sel=a.selectionStart}catch(e){}
   const mode=S.mode;S=unflat(synced);S.mode=mode;all();
-  if(k){const el=[...document.querySelectorAll('input,select')].find(x=>lockKey(x)===k);if(el){el.focus();try{if(sel!=null)el.setSelectionRange(sel,sel)}catch(e){}}}}
-// 編集中ロック：誰かが入力中の項目は、他の人の画面で編集できなくする
-function lockKey(el){const d=el.dataset||{};if(el.id==='custom'||el.id==='fee')return el.id;
+  if(k){const el=[...document.querySelectorAll('input,select')].find(x=>editKey(x)===k);if(el){el.focus();try{if(sel!=null)el.setSelectionRange(sel,sel)}catch(e){}}}}
+// 入力欄 → 項目キー
+function editKey(el){const d=el.dataset||{};if(el.id==='custom'||el.id==='fee')return el.id;
   if(d.k==='gv'||d.act==='gsign')return `g:${d.g}:${d.id}`;
   if(d.act==='sign')return `p:${d.id}:score`;
   if(d.i&&d.k)return `i:${d.id}:${d.i}:${{ilabel:'label',iamt:'amount',ipayer:'payer'}[d.k]}`;
   if(d.k&&d.id&&['name','score','paid','weight'].includes(d.k))return `p:${d.id}:${d.k}`;return null}
-function applyLocks(){document.querySelectorAll('input,select,button.sign,button.gsg').forEach(el=>{const k=lockKey(el);if(!k)return;
-  if(locks[k]){el.disabled=true;el.classList.add('lk');el.title='他の人が編集中'}else if(el.classList.contains('lk')){el.disabled=false;el.classList.remove('lk');el.title=''}})}
-document.addEventListener('focusin',e=>{if(chan&&e.target.tagName!=='BUTTON'){const k=lockKey(e.target);chan.track({f:k||null})}});
-document.addEventListener('focusout',e=>{if(chan&&e.target.tagName!=='BUTTON')chan.track({f:null})});
+// ほかの人が編集中の欄に印を付ける（編集は止めない）
+function applyLocks(){document.querySelectorAll('input,select,button.sign,button.gsg').forEach(el=>{const k=editKey(el);if(!k)return;
+  if(editing[k]){el.classList.add('ed');el.title='ほかの人が編集中'}else if(el.classList.contains('ed')){el.classList.remove('ed');el.title=''}})}
+document.addEventListener('focusin',e=>{if(chan&&e.target.tagName!=='BUTTON')chan.track({f:editKey(e.target)||null})});
+document.addEventListener('focusout',e=>{const el=e.target;if(el.tagName==='BUTTON')return;if(chan)chan.track({f:null});
+  // 自分が入力していた間に届いたほかの人の値を、入力を終えたら画面に出す
+  const k=editKey(el);if(k&&!(k in pend)&&(k in synced))setTimeout(()=>{if(document.activeElement!==el&&patch(k,synced[k])){calc();calcG()}},0)});
 // 入室・退出
+async function loadCells(no){const c=await sb.from('mj_cells').select('key,value').eq('room_id',no).range(0,9999);if(c.error)throw c.error;return c.data}
 async function enter(no){
   if(!sb){homeMsg('通信ライブラリを読み込めませんでした。電波を確認して再読み込みしてください');return}
   homeMsg('接続中…');
-  const r=await sb.from('mj_rooms').select('id').eq('id',no).maybeSingle();
-  if(r.error){homeMsg('接続できませんでした：'+r.error.message);return}
-  if(!r.data){homeMsg(`部屋ID ${pad(no)} は見つかりません`);history.replaceState(null,'',location.pathname);return}
-  const c=await sb.from('mj_cells').select('key,value').eq('room_id',no).range(0,9999);
-  if(c.error){homeMsg('読み込めませんでした：'+c.error.message);return}
-  homeMsg('');room=no;synced={};pend={};c.data.forEach(x=>synced[x.key]=x.value);
-  const mode=S.mode;S=c.data.length?unflat(synced):fresh();S.mode=mode;
+  let cells;
+  try{const r=await sb.from('mj_rooms').select('id').eq('id',no).maybeSingle();if(r.error)throw r.error;
+    if(!r.data){homeMsg(`部屋ID ${pad(no)} は見つかりません`);history.replaceState(null,'',location.pathname);return}
+    cells=await loadCells(no)}catch(e){homeMsg('接続できませんでした：'+(e.message||e));return}
+  homeMsg('');room=no;synced={};srv={};pend={};cells.forEach(x=>{srv[x.key]=x.value;synced[x.key]=x.value});
+  // 前回送れなかった変更（端末に保存）を画面に戻し、つながっているので送る
+  try{pend=JSON.parse(localStorage.getItem(PKEY()))||{}}catch(e){pend={}}
+  for(const k in pend){pend[k].off=true;synced[k]=pend[k].v}
+  const mode=S.mode;S=cells.length||Object.keys(pend).length?unflat(synced):fresh();S.mode=mode;
   chan=sb.channel('mj-room-'+no,{config:{presence:{key:me}}})
     .on('postgres_changes',{event:'*',schema:'public',table:'mj_cells',filter:'room_id=eq.'+no},pl=>{const n=pl.new;if(n&&n.key)onRemote(n.key,n.value)})
-    .on('presence',{event:'sync'},()=>{const st=chan.presenceState();locks={};for(const k in st)if(k!==me)st[k].forEach(x=>{if(x.f)locks[x.f]=1});applyLocks()})
-    .subscribe(s=>{if(s==='SUBSCRIBED')setSync('同期済み ✓');else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')setSync('⚠ リアルタイム接続エラー')});
-  all();
+    .on('presence',{event:'sync'},()=>{const st=chan.presenceState();editing={};for(const k in st)if(k!==me)st[k].forEach(x=>{if(x.f)editing[x.f]=1});applyLocks()})
+    .subscribe(s=>{if(s==='SUBSCRIBED')setSync(Object.keys(pend).length?'保存中…':'同期済み ✓');else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')setSync(navigator.onLine?'⚠ リアルタイム接続エラー':'オフライン：つながったら同期します')});
+  all();if(Object.keys(pend).length)flush();
 }
-async function leave(){if(ptimer){clearTimeout(ptimer);await flush()}if(chan){sb.removeChannel(chan);chan=null}room=null;locks={};synced={};const mode=S.mode;S=fresh();S.mode=mode;rMode()}
+async function leave(){if(ptimer){clearTimeout(ptimer);ptimer=0;await flush()}if(chan){sb.removeChannel(chan);chan=null}room=null;editing={};synced={};srv={};pend={};const mode=S.mode;S=fresh();S.mode=mode;rMode()}
 async function route(){const m=location.hash.match(/^#(\d{1,10})$/),no=m?+m[1]:0;
   if(no&&no!==room){if(room)await leave();await enter(no)}else if(!no&&room)await leave();rMode()}
 window.addEventListener('hashchange',route);
-// スマホがスリープから戻ったときなど、取りこぼした変更を読み直す
-document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||!room)return;
-  const c=await sb.from('mj_cells').select('key,value').eq('room_id',room).range(0,9999);if(c.error)return;
-  let ch=false;c.data.forEach(x=>{if(!(x.key in pend)&&!eq(synced[x.key],x.value)){synced[x.key]=x.value;ch=true}});if(ch)fullApply()});
+// つながったとき・スリープから戻ったとき：ためていた変更を送り、取りこぼした変更を読み直す
+async function resync(){if(!room||!navigator.onLine)return;await flush();
+  try{const cells=await loadCells(room);let ch=false;cells.forEach(x=>{srv[x.key]=x.value;if(!(x.key in pend)&&!eq(synced[x.key],x.value)){synced[x.key]=x.value;ch=true}});if(ch)fullApply()}catch(e){}}
+window.addEventListener('online',resync);
+window.addEventListener('offline',()=>{if(room)setSync('オフライン：つながったら同期します')});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resync()});
+setInterval(()=>{if(room&&navigator.onLine&&Object.values(pend).some(p=>p.off))flush()},5000);
 $('#create').addEventListener('click',async()=>{if(!sb)return homeMsg('通信ライブラリを読み込めませんでした');homeMsg('作成中…');
   const r=await sb.from('mj_rooms').insert({}).select('id').single();if(r.error)return homeMsg('作成できませんでした：'+r.error.message);location.hash='#'+pad(r.data.id)});
 const join=()=>{const v=$('#joinno').value.replace(/\D/g,'');if(!+v)return homeMsg('部屋IDを入力してください');location.hash='#'+pad(+v)};

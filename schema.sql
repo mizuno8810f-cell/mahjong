@@ -27,6 +27,34 @@ drop policy if exists "anon all mj_cells" on public.mj_cells;
 create policy "anon all mj_rooms" on public.mj_rooms for all using (true) with check (true);
 create policy "anon all mj_cells" on public.mj_cells for all using (true) with check (true);
 
+-- オフライン中に入力した値を、つながったときに条件付きで保存する
+-- 各行 {key, base, value}：今のDBの値が base（入力した時点で知っていた値）のままなら value を保存。
+-- 誰かがその間に別の値へ変えていたら保存せず、その項目の今の値を返す（古い情報より新しい情報を優先）
+create or replace function public.mj_put_if(p_room bigint, p_rows jsonb)
+returns table(key text, value jsonb)
+language plpgsql
+as $$
+#variable_conflict use_column
+declare
+  r jsonb; cur jsonb; b jsonb; v jsonb;
+begin
+  for r in select * from jsonb_array_elements(p_rows) loop
+    cur := null;
+    select c.value into cur from public.mj_cells c
+      where c.room_id = p_room and c.key = r->>'key' for update;
+    cur := nullif(cur, 'null'::jsonb);
+    b := nullif(r->'base', 'null'::jsonb);
+    v := nullif(r->'value', 'null'::jsonb);
+    if cur is not distinct from b then
+      insert into public.mj_cells(room_id, key, value, updated_at)
+        values (p_room, r->>'key', v, now())
+        on conflict (room_id, key) do update set value = excluded.value, updated_at = now();
+    else
+      key := r->>'key'; value := cur; return next;
+    end if;
+  end loop;
+end $$;
+
 -- 変更をリアルタイムで他の端末へ届ける（Supabase Realtime）
 do $$
 begin
