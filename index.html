@@ -100,6 +100,16 @@ main[hidden]{display:none}
 .gtbl tfoot td{font-weight:800;font-size:16px;text-align:center;border-bottom:0}
 .gtbl tfoot .p{color:var(--pos)}.gtbl tfoot .m{color:var(--red)}
 .gnb{border:0;background:none;color:var(--mute);font-weight:700;cursor:pointer;padding:6px 0;font-size:13px;white-space:nowrap}.gnb.arm{color:var(--red)}
+.roombar{background:var(--acc);color:#fff;padding:0 max(4vw,16px) 10px}
+.roombar .in{max-width:1180px;margin:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.roombar b{font-size:20px;font-weight:800;letter-spacing:.05em}
+.roombar .btn{background:transparent;color:#fff;border:1.5px solid #ffffffb3}
+.rb-acts{margin-left:auto;display:flex;gap:6px}
+.sync{font-size:12px;opacity:.9}
+.lk{outline:2px dashed var(--red)!important;outline-offset:-2px;opacity:.55;cursor:not-allowed}
+#m-home{grid-template-columns:minmax(0,1fr);max-width:560px}
+#create{background:var(--acc);color:#fff;width:100%}
+main[hidden]{display:none}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}
 .srow{grid-template-columns:minmax(0,1fr) 44px minmax(0,80px) minmax(0,84px)}
 .xi{grid-template-columns:minmax(0,1fr) minmax(0,96px)}.xi select{grid-column:1/2}
@@ -109,7 +119,20 @@ main[hidden]{display:none}
 </head>
 <body>
 <header><div class="in"><h1>麻雀精算</h1><button class="btn sm" id="reset2">リセット</button></div></header>
-<nav class="tabs"><div class="in"><button class="tab" data-mode="games">スコア記録</button><button class="tab" data-mode="seisan">精算</button></div></nav>
+<div class="roombar" id="roombar" hidden><div class="in"><span>卓 <b id="roomno"></b></span><span class="sync" id="sync"></span><span class="rb-acts"><button class="btn sm" id="share">URLをコピー</button><button class="btn sm" id="leave">退出</button></span></div></div>
+<nav class="tabs" id="tabs" hidden><div class="in"><button class="tab" data-mode="games">スコア記録</button><button class="tab" data-mode="seisan">精算</button></div></nav>
+<main class="wrap" id="m-home">
+  <section class="card">
+    <h2>新しい卓を作る</h2>
+    <p class="hint" style="margin:0 0 10px">部屋IDが自動で発行されます。部屋IDかURLをメンバーに伝えると、同じ画面を一緒に編集できます。</p>
+    <button class="btn" id="create">新しい卓を作る</button>
+  </section>
+  <section class="card">
+    <h2>部屋IDで参加</h2>
+    <div class="row" style="grid-template-columns:minmax(0,1fr) auto"><input id="joinno" class="num" inputmode="numeric" maxlength="10" placeholder="0001" aria-label="部屋ID"><button class="btn" id="join">参加</button></div>
+  </section>
+  <p class="note warn" id="homemsg"></p>
+</main>
 <main class="wrap" id="m-games" hidden>
   <section class="card">
     <h2>メンバー<small>精算と共通</small><span class="count"><button class="btn" id="minus2" aria-label="人数を減らす">−</button><b id="cnt2">4人</b><button class="btn" id="plus2" aria-label="人数を増やす">＋</button></span></h2>
@@ -123,7 +146,7 @@ main[hidden]{display:none}
     <p class="note">精算タブの「スコア記録から取り込む」で、合計を精算の「最終スコア」に入れられます。左の番号を押すとその半荘を削除します。</p>
   </section>
 </main>
-<main class="wrap" id="m-seisan">
+<main class="wrap" id="m-seisan" hidden>
 <div class="col">
   <section class="card">
     <div class="acts" style="margin-top:0"><button class="btn" id="gimport">スコア記録から取り込む</button></div>
@@ -173,22 +196,21 @@ main[hidden]{display:none}
 </section>
 </main>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
-const KEY='mj-seisan-v1';
+const KEY='mj-ui-v1';
 let seq=0;
 const nid=()=>'i'+Date.now().toString(36)+(seq++);
 const mkP=()=>({id:nid(),name:'',sign:1,score:'',paid:'',weight:'1'});
 const fresh=()=>({players:[mkP(),mkP(),mkP(),mkP()],rateMode:'3',custom:'',fee:'',weightOn:false,exOn:false,exPayer:'fee',unit:1,games:[],mode:'seisan'});
-let S;
-try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!Array.isArray(S.players))S=fresh();
-if(!Array.isArray(S.games))S.games=[];
-if(!S.mode)S.mode='seisan';
+let S=fresh();
+// 端末ごとに覚えておくのは表示中のタブだけ（入力内容は卓ごとに DB に保存）
+try{S.mode=(JSON.parse(localStorage.getItem(KEY))||{}).mode||'games'}catch(e){S.mode='games'}
 const newItem=()=>({id:nid(),label:'',amount:'',payer:S.exPayer||'fee'});
 const item=el=>{const p=S.players[idx(el.dataset.id)];return p&&(p.items||[]).find(it=>it.id===el.dataset.i)};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({mode:S.mode}))}catch(e){}if(room){push();applyLocks()}};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const x=parseFloat(String(v??'').replace(/[,，\s]/g,''));return isFinite(x)?x:0};
 const nm=(p,i)=>p.name.trim()||('P'+(i+1));
@@ -230,7 +252,7 @@ function rExtras(){
   `<div class="sum"><span>個別費用 合計</span><b id="xsum"></b></div>`;
 }
 function rUnit(){document.querySelectorAll('[data-unit]').forEach(b=>b.classList.toggle('on',+b.dataset.unit===S.unit))}
-function rMode(){document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===S.mode));$('#m-seisan').hidden=S.mode!=='seisan';$('#m-games').hidden=S.mode!=='games'}
+function rMode(){const r=!!room;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===S.mode));$('#m-home').hidden=r;$('#tabs').hidden=!r;$('#roombar').hidden=!r;$('#reset2').hidden=!r;$('#m-seisan').hidden=!r||S.mode!=='seisan';$('#m-games').hidden=!r||S.mode!=='games';if(r)$('#roomno').textContent=pad(room)}
 // スコア記録モード
 const gcell=(g,id)=>g.s[id]||(g.s[id]={sign:1,v:''});
 const gval=(g,id)=>{const c=g.s[id];return c?c.sign*num(c.v):0};
@@ -371,7 +393,92 @@ document.addEventListener('focusout',e=>{if(e.target.tagName==='INPUT'&&e.target
 document.addEventListener('click',e=>{if(!e.target.closest('.sign,.gsg'))return;
   setTimeout(()=>{const a=document.activeElement;if(lastIn&&document.contains(lastIn)&&Date.now()-blurT<800&&(!a||a.tagName!=='INPUT'))lastIn.focus()},0)});
 function fb(t){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();$('#cmsg').textContent=ok?'コピーしました':'コピーできませんでした。表を長押しで選択してください'}
-all();
+// ===== 卓（部屋）の共有：Supabase（項目ごとに保存・リアルタイム反映・編集中ロック） =====
+const SB_URL='https://atmkflbtpeuyciljwtzp.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bWtmbGJ0cGV1eWNpbGp3dHpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTYyMTQsImV4cCI6MjEwMzU3MjIxNH0.2c2uf-MqsUIzDZh3hzGPIBGWeChCuE6tsoMaKHYqmIY';
+const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY):null;
+const pad=n=>String(n).padStart(4,'0');
+const me=nid();
+let room=null,synced={},chan=null,locks={},pend={},ptimer=0,applyT=0;
+const eq=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+const SCAL=['rateMode','custom','fee','weightOn','exOn','exPayer','unit'],PF=['name','sign','score','paid','weight'],IF=['label','amount','payer'];
+const homeMsg=t=>{$('#homemsg').textContent=t};
+const setSync=t=>{$('#sync').textContent=t};
+// 状態 S ⇔ 項目ごとの {key: value}
+function flat(st){const m={};SCAL.forEach(k=>m[k]=st[k]??null);m['order:players']=st.players.map(p=>p.id);
+  st.players.forEach(p=>{PF.forEach(f=>m[`p:${p.id}:${f}`]=p[f]??null);
+    if(Array.isArray(p.items)){m[`order:items:${p.id}`]=p.items.map(i=>i.id);p.items.forEach(it=>IF.forEach(f=>m[`i:${p.id}:${it.id}:${f}`]=it[f]??null))}});
+  m['order:games']=st.games.map(g=>g.id);st.games.forEach(g=>{for(const pid in g.s){const c=g.s[pid];m[`g:${g.id}:${pid}`]={sign:c.sign,v:c.v}}});return m}
+function unflat(m){const st=fresh();SCAL.forEach(k=>{if(m[k]!=null)st[k]=m[k]});
+  st.players=(m['order:players']||[]).map(id=>{const p={id,name:'',sign:1,score:'',paid:'',weight:'1'};PF.forEach(f=>{if(m[`p:${id}:${f}`]!=null)p[f]=m[`p:${id}:${f}`]});
+    const io=m[`order:items:${id}`];if(io)p.items=io.map(iid=>({id:iid,label:m[`i:${id}:${iid}:label`]??'',amount:m[`i:${id}:${iid}:amount`]??'',payer:m[`i:${id}:${iid}:payer`]??'fee'}));return p});
+  if(!st.players.length)st.players=fresh().players;
+  st.games=(m['order:games']||[]).map(gid=>{const g={id:gid,s:{}},pre=`g:${gid}:`;for(const k in m)if(k.startsWith(pre)&&m[k])g.s[k.slice(pre.length)]=m[k];return g});return st}
+// 自分の変更 → 変わった項目だけ保存
+function push(){const m=flat(S);for(const k in synced)if(!(k in m)&&synced[k]!==null)m[k]=null;
+  let n=0;for(const k in m)if(!eq(m[k],synced[k])){synced[k]=m[k]??null;pend[k]=m[k]??null;n++}
+  if(n){clearTimeout(ptimer);ptimer=setTimeout(flush,250);setSync('保存中…')}}
+async function flush(){ptimer=0;const r=room,now=new Date().toISOString(),rows=Object.entries(pend).map(([key,value])=>({room_id:r,key,value,updated_at:now}));pend={};if(!rows.length||!r)return;
+  const {error}=await sb.from('mj_cells').upsert(rows);setSync(error?'⚠ 保存できませんでした':'同期済み ✓')}
+// 他の人の変更 → 値だけなら該当欄を書き換え、構成の変更なら描き直し
+function patch(key,v){const a=key.split(':');
+  if(key==='custom'||key==='fee'){S[key]=v??'';const el=$('#'+key);if(el&&document.activeElement!==el)el.value=S[key];if(key==='custom'&&document.activeElement!==el)rRate();return true}
+  if(key==='unit'||key==='rateMode'){S[key]=v;rRate();rUnit();return true}
+  if(a[0]==='p'&&a[2]!=='name'){const p=S.players.find(p=>p.id===a[1]);if(!p)return false;p[a[2]]=v??(a[2]==='sign'?1:a[2]==='weight'?'1':'');
+    if(a[2]==='sign'){const b=document.querySelector(`[data-act=sign][data-id="${p.id}"]`);if(b){b.className='sign '+(p.sign>0?'p':'m');b.textContent=p.sign>0?'＋':'−'}}
+    else{const el=document.querySelector(`[data-k="${a[2]}"][data-id="${p.id}"]`);if(el&&document.activeElement!==el)el.value=p[a[2]]}return true}
+  if(a[0]==='g'){const g=S.games.find(g=>g.id===a[1]);if(!g||!S.players.some(p=>p.id===a[2]))return false;g.s[a[2]]=v||{sign:1,v:''};const c=g.s[a[2]];
+    const el=document.querySelector(`[data-k=gv][data-g="${g.id}"][data-id="${a[2]}"]`);if(!el)return false;if(document.activeElement!==el)el.value=c.v;const b=el.previousElementSibling;b.className='gsg '+(c.sign>0?'p':'m');b.textContent=c.sign>0?'＋':'−';return true}
+  if(a[0]==='i'){const p=S.players.find(p=>p.id===a[1]),it=p&&(p.items||[]).find(i=>i.id===a[2]);if(!it)return false;it[a[3]]=v??(a[3]==='payer'?'fee':'');
+    const el=document.querySelector(`[data-k="${{label:'ilabel',amount:'iamt',payer:'ipayer'}[a[3]]}"][data-i="${it.id}"]`);if(el&&document.activeElement!==el)el.value=it[a[3]];return true}
+  return false}
+function onRemote(key,v){if(key in pend||eq(synced[key],v))return;synced[key]=v??null;
+  if(patch(key,v)){calc();calcG()}else{clearTimeout(applyT);applyT=setTimeout(fullApply,80)}}
+function fullApply(){const a=document.activeElement,k=a&&a.tagName!=='BUTTON'&&lockKey(a);let sel=null;try{sel=a.selectionStart}catch(e){}
+  const mode=S.mode;S=unflat(synced);S.mode=mode;all();
+  if(k){const el=[...document.querySelectorAll('input,select')].find(x=>lockKey(x)===k);if(el){el.focus();try{if(sel!=null)el.setSelectionRange(sel,sel)}catch(e){}}}}
+// 編集中ロック：誰かが入力中の項目は、他の人の画面で編集できなくする
+function lockKey(el){const d=el.dataset||{};if(el.id==='custom'||el.id==='fee')return el.id;
+  if(d.k==='gv'||d.act==='gsign')return `g:${d.g}:${d.id}`;
+  if(d.act==='sign')return `p:${d.id}:score`;
+  if(d.i&&d.k)return `i:${d.id}:${d.i}:${{ilabel:'label',iamt:'amount',ipayer:'payer'}[d.k]}`;
+  if(d.k&&d.id&&['name','score','paid','weight'].includes(d.k))return `p:${d.id}:${d.k}`;return null}
+function applyLocks(){document.querySelectorAll('input,select,button.sign,button.gsg').forEach(el=>{const k=lockKey(el);if(!k)return;
+  if(locks[k]){el.disabled=true;el.classList.add('lk');el.title='他の人が編集中'}else if(el.classList.contains('lk')){el.disabled=false;el.classList.remove('lk');el.title=''}})}
+document.addEventListener('focusin',e=>{if(chan&&e.target.tagName!=='BUTTON'){const k=lockKey(e.target);chan.track({f:k||null})}});
+document.addEventListener('focusout',e=>{if(chan&&e.target.tagName!=='BUTTON')chan.track({f:null})});
+// 入室・退出
+async function enter(no){
+  if(!sb){homeMsg('通信ライブラリを読み込めませんでした。電波を確認して再読み込みしてください');return}
+  homeMsg('接続中…');
+  const r=await sb.from('mj_rooms').select('id').eq('id',no).maybeSingle();
+  if(r.error){homeMsg('接続できませんでした：'+r.error.message);return}
+  if(!r.data){homeMsg(`部屋ID ${pad(no)} は見つかりません`);history.replaceState(null,'',location.pathname);return}
+  const c=await sb.from('mj_cells').select('key,value').eq('room_id',no).range(0,9999);
+  if(c.error){homeMsg('読み込めませんでした：'+c.error.message);return}
+  homeMsg('');room=no;synced={};pend={};c.data.forEach(x=>synced[x.key]=x.value);
+  const mode=S.mode;S=c.data.length?unflat(synced):fresh();S.mode=mode;
+  chan=sb.channel('mj-room-'+no,{config:{presence:{key:me}}})
+    .on('postgres_changes',{event:'*',schema:'public',table:'mj_cells',filter:'room_id=eq.'+no},pl=>{const n=pl.new;if(n&&n.key)onRemote(n.key,n.value)})
+    .on('presence',{event:'sync'},()=>{const st=chan.presenceState();locks={};for(const k in st)if(k!==me)st[k].forEach(x=>{if(x.f)locks[x.f]=1});applyLocks()})
+    .subscribe(s=>{if(s==='SUBSCRIBED')setSync('同期済み ✓');else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')setSync('⚠ リアルタイム接続エラー')});
+  all();
+}
+async function leave(){if(ptimer){clearTimeout(ptimer);await flush()}if(chan){sb.removeChannel(chan);chan=null}room=null;locks={};synced={};const mode=S.mode;S=fresh();S.mode=mode;rMode()}
+async function route(){const m=location.hash.match(/^#(\d{1,10})$/),no=m?+m[1]:0;
+  if(no&&no!==room){if(room)await leave();await enter(no)}else if(!no&&room)await leave();rMode()}
+window.addEventListener('hashchange',route);
+// スマホがスリープから戻ったときなど、取りこぼした変更を読み直す
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||!room)return;
+  const c=await sb.from('mj_cells').select('key,value').eq('room_id',room).range(0,9999);if(c.error)return;
+  let ch=false;c.data.forEach(x=>{if(!(x.key in pend)&&!eq(synced[x.key],x.value)){synced[x.key]=x.value;ch=true}});if(ch)fullApply()});
+$('#create').addEventListener('click',async()=>{if(!sb)return homeMsg('通信ライブラリを読み込めませんでした');homeMsg('作成中…');
+  const r=await sb.from('mj_rooms').insert({}).select('id').single();if(r.error)return homeMsg('作成できませんでした：'+r.error.message);location.hash='#'+pad(r.data.id)});
+const join=()=>{const v=$('#joinno').value.replace(/\D/g,'');if(!+v)return homeMsg('部屋IDを入力してください');location.hash='#'+pad(+v)};
+$('#join').addEventListener('click',join);
+$('#joinno').addEventListener('keydown',e=>{if(e.key==='Enter')join()});
+$('#leave').addEventListener('click',()=>{location.hash=''});
+$('#share').addEventListener('click',()=>{const t=location.href;const ok=()=>setSync('URLをコピーしました');try{navigator.clipboard.writeText(t).then(ok,()=>setSync(t))}catch(e){setSync(t)}});
+rMode();route();
 }
 </script>
 </body>
