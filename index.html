@@ -91,6 +91,12 @@ main[hidden]{display:none}
 .gsg{flex:none;width:26px;height:36px;border-radius:999px;border:0;color:#fff;font-weight:800;cursor:pointer}
 .gsg.p{background:var(--pos)}.gsg.m{background:var(--red)}
 .gtbl .gc input{height:36px;padding:0 4px;text-align:right}
+.gtbl .gc input.r1,.glg .r1{background:#ffcf4d;font-weight:800}
+.gtbl .gc input.r2,.glg .r2{background:#ffe9a8}
+.gtbl .gc input.r3,.glg .r3{background:#fff6db}
+.gtbl .gc input.rl,.glg .rl{background:#dde3ec}
+.glg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--mute);margin-top:8px}
+.glg span{padding:2px 10px;border-radius:999px;color:var(--ink)}
 .gtbl tfoot td{font-weight:800;font-size:16px;text-align:center;border-bottom:0}
 .gtbl tfoot .p{color:var(--pos)}.gtbl tfoot .m{color:var(--red)}
 .gnb{border:0;background:none;color:var(--mute);font-weight:700;cursor:pointer;padding:6px 0;font-size:13px;white-space:nowrap}.gnb.arm{color:var(--red)}
@@ -238,10 +244,17 @@ function rGames(){
     S.games.map((g,gi)=>`<tr><td class="gno"><button class="gnb" data-act="gdel" data-g="${g.id}" aria-label="第${gi+1}半荘を削除">${gi+1}</button></td>`+
     S.players.map((p,i)=>{const c=gcell(g,p.id);return `<td><div class="gc"><button class="gsg ${c.sign>0?'p':'m'}" data-act="gsign" data-g="${g.id}" data-id="${p.id}" aria-label="符号を切り替え">${c.sign>0?'＋':'−'}</button><input class="num" data-k="gv" data-g="${g.id}" data-id="${p.id}" value="${esc(c.v)}" inputmode="decimal" placeholder="0" aria-label="第${gi+1}半荘 ${esc(nm(p,i))}のスコア"></div></td>`}).join('')+
     `</tr>`).join('')+
-    `</tbody><tfoot><tr><td class="gno">計</td>${S.players.map(p=>`<td id="gt-${p.id}"></td>`).join('')}</tr></tfoot></table></div>`:'<div class="empty">「＋ 半荘を追加」で1半荘ごとのスコアを記録できます</div>';
+    `</tbody><tfoot><tr><td class="gno">計</td>${S.players.map(p=>`<td id="gt-${p.id}"></td>`).join('')}</tr></tfoot></table></div>`+glegend():'<div class="empty">「＋ 半荘を追加」で1半荘ごとのスコアを記録できます</div>';
   calcG();
 }
+// 各半荘の順位を色で表示（全員入力済みの半荘のみ。同点は同順位）
+const rkCls=(r,n)=>r===0?'r1':r===n-1?'rl':r===1?'r2':'r3';
+function glegend(){const n=S.players.length;const l=[['r1','1位'],['r2','2位']];if(n>=4)l.push(['r3',n===4?'3位':`3〜${n-1}位`]);if(n>=3)l.push(['rl',n+'位']);return `<div class="glg">順位：${l.map(([c,t])=>`<span class="${c}">${t}</span>`).join('')}<span style="background:var(--chip);color:var(--mute)">未入力あり</span></div>`}
+function rankG(){const n=S.players.length;S.games.forEach(g=>{const full=S.players.every(p=>has(g.s[p.id]?.v)),vs=S.players.map(p=>gval(g,p.id));
+  S.players.forEach((p,i)=>{const el=document.querySelector(`[data-k=gv][data-g="${g.id}"][data-id="${p.id}"]`);if(!el)return;el.classList.remove('r1','r2','r3','rl');
+    if(full){const r=vs.filter(v=>v>vs[i]+1e-9).length;el.classList.add(rkCls(r,n))}})})}
 function calcG(){
+  rankG();
   const ws=[];
   S.games.forEach((g,gi)=>{const s=S.players.reduce((a,p)=>a+gval(g,p.id),0);
     if(Math.abs(s)>=0.05)ws.push(`<p class="note warn">⚠ 第${gi+1}半荘の合計が${pt(s)}です <button class="btn sm" data-act="gfill" data-g="${g.id}">最後の人で0に合わせる</button></p>`)});
