@@ -403,7 +403,9 @@ const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY):null;
 const pad=n=>String(n).padStart(4,'0');
 const me=nid();
 let room=null,synced={},srv={},pend={},chan=null,editing={},ptimer=0,applyT=0,sending=false;
-const eq=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+// 値の比較（DBの jsonb はキーの並び順が変わるので、並べ替えてから比べる）
+const canon=v=>JSON.stringify(v??null,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,y)=>(o[y]=x[y],o),{}):x);
+const eq=(a,b)=>canon(a)===canon(b);
 const SCAL=['rateMode','custom','fee','weightOn','exOn','exPayer','unit'],PF=['name','sign','score','paid','weight'],IF=['label','amount','payer'];
 const homeMsg=t=>{$('#homemsg').textContent=t};
 const setSync=t=>{$('#sync').textContent=t};
@@ -419,13 +421,13 @@ function unflat(m){const st=fresh();SCAL.forEach(k=>{if(m[k]!=null)st[k]=m[k]});
   st.players=(m['order:players']||[]).map(id=>{const p={id,name:'',sign:1,score:'',paid:'',weight:'1'};PF.forEach(f=>{if(m[`p:${id}:${f}`]!=null)p[f]=m[`p:${id}:${f}`]});
     const io=m[`order:items:${id}`];if(io)p.items=io.map(iid=>({id:iid,label:m[`i:${id}:${iid}:label`]??'',amount:m[`i:${id}:${iid}:amount`]??'',payer:m[`i:${id}:${iid}:payer`]??'fee'}));return p});
   if(!st.players.length)st.players=fresh().players;
-  st.games=(m['order:games']||[]).map(gid=>{const g={id:gid,s:{}},pre=`g:${gid}:`;for(const k in m)if(k.startsWith(pre)&&m[k])g.s[k.slice(pre.length)]=m[k];return g});return st}
+  st.games=(m['order:games']||[]).map(gid=>{const g={id:gid,s:{}},pre=`g:${gid}:`;for(const k in m)if(k.startsWith(pre)&&m[k])g.s[k.slice(pre.length)]={...m[k]};return g});return st}
 // 自分の変更 → 変わった項目を送信待ちに入れる（base＝入力した時点で知っていたDBの値）
 function push(){const m=flat(S);for(const k in synced)if(!(k in m)&&synced[k]!==null)m[k]=null;
   let n=0;for(const k in m)if(!eq(m[k],synced[k])){const v=m[k]??null;synced[k]=v;
     if(pend[k])pend[k].v=v;else pend[k]={v,base:srv[k]??null,off:!navigator.onLine};if(!navigator.onLine)pend[k].off=true;n++}
   if(n){keepPend();clearTimeout(ptimer);ptimer=setTimeout(flush,250);setSync(navigator.onLine?'保存中…':'オフライン：つながったら同期します')}}
-async function flush(){ptimer=0;if(!room||sending)return;const ks=Object.keys(pend);if(!ks.length)return;
+async function flush(){ptimer=0;if(!room)return;if(sending){ptimer=setTimeout(flush,250);return}const ks=Object.keys(pend);if(!ks.length)return;
   if(!navigator.onLine){ks.forEach(k=>pend[k].off=true);keepPend();setSync('オフライン：つながったら同期します');return}
   sending=true;const r=room,sent={};ks.forEach(k=>sent[k]={...pend[k]});
   const done=k=>{srv[k]=sent[k].v;if(pend[k]&&eq(pend[k].v,sent[k].v))delete pend[k];else if(pend[k]){pend[k].base=sent[k].v;pend[k].off=false}};
@@ -448,7 +450,7 @@ function patch(key,v){const a=key.split(':');
   if(a[0]==='p'&&a[2]!=='name'){const p=S.players.find(p=>p.id===a[1]);if(!p)return false;p[a[2]]=v??(a[2]==='sign'?1:a[2]==='weight'?'1':'');
     if(a[2]==='sign'){const b=document.querySelector(`[data-act=sign][data-id="${p.id}"]`);if(b){b.className='sign '+(p.sign>0?'p':'m');b.textContent=p.sign>0?'＋':'−'}}
     else{const el=document.querySelector(`[data-k="${a[2]}"][data-id="${p.id}"]`);if(el&&document.activeElement!==el)el.value=p[a[2]]}return true}
-  if(a[0]==='g'){const g=S.games.find(g=>g.id===a[1]);if(!g||!S.players.some(p=>p.id===a[2]))return false;g.s[a[2]]=v||{sign:1,v:''};const c=g.s[a[2]];
+  if(a[0]==='g'){const g=S.games.find(g=>g.id===a[1]);if(!g||!S.players.some(p=>p.id===a[2]))return false;g.s[a[2]]=v?{...v}:{sign:1,v:''};const c=g.s[a[2]];
     const el=document.querySelector(`[data-k=gv][data-g="${g.id}"][data-id="${a[2]}"]`);if(!el)return false;if(document.activeElement!==el)el.value=c.v;const b=el.previousElementSibling;b.className='gsg '+(c.sign>0?'p':'m');b.textContent=c.sign>0?'＋':'−';return true}
   if(a[0]==='i'){const p=S.players.find(p=>p.id===a[1]),it=p&&(p.items||[]).find(i=>i.id===a[2]);if(!it)return false;it[a[3]]=v??(a[3]==='payer'?'fee':'');
     const el=document.querySelector(`[data-k="${{label:'ilabel',amount:'iamt',payer:'ipayer'}[a[3]]}"][data-i="${it.id}"]`);if(el&&document.activeElement!==el)el.value=it[a[3]];return true}
@@ -468,8 +470,11 @@ function editKey(el){const d=el.dataset||{};if(el.id==='custom'||el.id==='fee')r
 // ほかの人が編集中の欄に印を付ける（編集は止めない）
 function applyLocks(){document.querySelectorAll('input,select,button.sign,button.gsg').forEach(el=>{const k=editKey(el);if(!k)return;
   if(editing[k]){el.classList.add('ed');el.title='ほかの人が編集中'}else if(el.classList.contains('ed')){el.classList.remove('ed');el.title=''}})}
-document.addEventListener('focusin',e=>{if(chan&&e.target.tagName!=='BUTTON')chan.track({f:editKey(e.target)||null})});
-document.addEventListener('focusout',e=>{const el=e.target;if(el.tagName==='BUTTON')return;if(chan)chan.track({f:null});
+// 「編集中」の送信は回数制限があるので、1秒に1回までにまとめて、変わったときだけ送る
+let trWant=null,trSent,trT=0,trLast=0;
+function track(f){trWant=f;if(trT||!chan)return;trT=setTimeout(()=>{trT=0;if(!chan||trWant===trSent)return;trSent=trWant;trLast=Date.now();chan.track({f:trWant})},Math.max(0,1000-(Date.now()-trLast)))}
+document.addEventListener('focusin',e=>{if(e.target.tagName!=='BUTTON')track(editKey(e.target)||null)});
+document.addEventListener('focusout',e=>{const el=e.target;if(el.tagName==='BUTTON')return;track(null);
   // 自分が入力していた間に届いたほかの人の値を、入力を終えたら画面に出す
   const k=editKey(el);if(k&&!(k in pend)&&(k in synced))setTimeout(()=>{if(document.activeElement!==el&&patch(k,synced[k])){calc();calcG()}},0)});
 // 入室・退出
@@ -486,13 +491,18 @@ async function enter(no){
   try{pend=JSON.parse(localStorage.getItem(PKEY()))||{}}catch(e){pend={}}
   for(const k in pend){pend[k].off=true;synced[k]=pend[k].v}
   const mode=S.mode;S=cells.length||Object.keys(pend).length?unflat(synced):fresh();S.mode=mode;
-  chan=sb.channel('mj-room-'+no,{config:{presence:{key:me}}})
-    .on('postgres_changes',{event:'*',schema:'public',table:'mj_cells',filter:'room_id=eq.'+no},pl=>{const n=pl.new;if(n&&n.key)onRemote(n.key,n.value)})
-    .on('presence',{event:'sync'},()=>{const st=chan.presenceState();editing={};for(const k in st)if(k!==me)st[k].forEach(x=>{if(x.f)editing[x.f]=1});applyLocks()})
-    .subscribe(s=>{if(s==='SUBSCRIBED')setSync(Object.keys(pend).length?'保存中…':'同期済み ✓');else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')setSync(navigator.onLine?'⚠ リアルタイム接続エラー':'オフライン：つながったら同期します')});
+  openChan(no);
   all();if(Object.keys(pend).length)flush();
 }
-async function leave(){if(ptimer){clearTimeout(ptimer);ptimer=0;await flush()}if(chan){sb.removeChannel(chan);chan=null}room=null;editing={};synced={};srv={};pend={};const mode=S.mode;S=fresh();S.mode=mode;rMode()}
+// リアルタイム接続。切れたら2秒後につなぎ直し、取りこぼしを読み直す
+function openChan(no){const ch=sb.channel('mj-room-'+no,{config:{presence:{key:me}}});chan=ch;trSent=undefined;
+  ch.on('postgres_changes',{event:'*',schema:'public',table:'mj_cells',filter:'room_id=eq.'+no},pl=>{const n=pl.new;if(n&&n.key)onRemote(n.key,n.value)})
+    .on('presence',{event:'sync'},()=>{const st=ch.presenceState();editing={};for(const k in st)if(k!==me)st[k].forEach(x=>{if(x.f)editing[x.f]=1});applyLocks()})
+    .subscribe(s=>{if(chan!==ch)return;
+      if(s==='SUBSCRIBED'){setSync(Object.keys(pend).length?'保存中…':'同期済み ✓');trSent=undefined;track(trWant)}
+      else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){setSync(navigator.onLine?'再接続中…':'オフライン：つながったら同期します');chan=null;editing={};applyLocks();
+        setTimeout(()=>{sb.removeChannel(ch);if(room===no&&!chan){openChan(no);resync()}},2000)}})}
+async function leave(){if(ptimer){clearTimeout(ptimer);ptimer=0;await flush()}if(chan){const ch=chan;chan=null;sb.removeChannel(ch)}room=null;editing={};synced={};srv={};pend={};const mode=S.mode;S=fresh();S.mode=mode;rMode()}
 async function route(){const m=location.hash.match(/^#(\d{1,10})$/),no=m?+m[1]:0;
   if(no&&no!==room){if(room)await leave();await enter(no)}else if(!no&&room)await leave();rMode()}
 window.addEventListener('hashchange',route);
