@@ -114,6 +114,26 @@ main[hidden]{display:none}
 .mbox h2{margin:0 0 6px;font-size:16px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .hrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
 .hrow small{color:var(--mute)}
+.dlgm{align-items:center;z-index:60}
+.dlg{max-width:420px}
+.dlg p{margin:6px 0 16px;white-space:pre-line;font-size:15px;line-height:1.6}
+.dlg .acts{justify-content:flex-end;margin-top:0}
+.btn.pri{background:var(--acc);color:#fff}.btn.dng{background:var(--red);color:#fff}
+.rsum{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
+.gacts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+#toolbtn{background:var(--acc);color:#fff}
+.fld{margin:12px 0}.fld .lb,.fld>label{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
+.fld label input,.fld label select{margin-top:4px;color:var(--ink)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.umai{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin-top:8px}
+.umai label{font-size:11px;color:var(--mute);text-align:center}.umai input{text-align:center;padding:0 4px}
+.cpt{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:8px;align-items:center}
+.resb{background:var(--acc2);border-radius:14px;padding:12px 14px;margin-top:12px}
+.resb .ln{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0}
+.resb .tot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #0000001a;margin-top:6px;padding-top:6px;font-weight:800}
+.resb .tot b{font-size:26px;color:var(--accT)}
+.tbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.rtab{width:100%;font-size:14px;margin-top:4px}.rtab td{text-align:left;white-space:normal}.rtab td:first-child{color:var(--mute);width:6.5em}
 .rotip{flex-basis:100%;margin:0;background:#fff;color:var(--accT);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700}
 .ed{outline:2px dashed var(--acc)!important;outline-offset:-2px}
 #m-home{grid-template-columns:minmax(0,1fr);max-width:560px}
@@ -135,6 +155,11 @@ main[hidden]{display:none}
   <p class="hint" style="margin:0 0 6px">この卓の変更は自動で記録されています。「この時点に戻す」で、その時刻の内容に戻せます（戻した操作も記録されるので、やり直せます）。</p>
   <div id="histlist"></div>
 </div></div>
+<div class="modal" id="tm" hidden><div class="mbox" id="tmb" role="dialog" aria-modal="true"></div></div>
+<div class="modal dlgm" id="dlg" hidden><div class="mbox dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <h2 id="dlgT"></h2><p id="dlgM"></p>
+  <div class="acts"><button class="btn" id="dlgNo">キャンセル</button><button class="btn pri" id="dlgOk">OK</button></div>
+</div></div>
 <main class="wrap" id="m-home">
   <section class="card">
     <h2>新しい卓を作る</h2>
@@ -153,10 +178,14 @@ main[hidden]{display:none}
     <div class="gnames" id="members2"></div>
   </section>
   <section class="card">
+    <h2>ルール<small>スコア計算ツールで使用</small></h2>
+    <div class="rsum" id="rulesum"></div>
+  </section>
+  <section class="card">
     <h2>スコア記録<small>1半荘ごとのスコア（例 +22.5）</small></h2>
     <div id="games"></div>
     <div id="gwarn"></div>
-    <button class="btn sm add" data-act="gadd">＋ 半荘を追加</button>
+    <div class="gacts"><button class="btn sm add" data-act="gadd">＋ 半荘を追加</button><button class="btn sm" id="toolbtn" data-tm="tool">🧮 点数からスコアを計算</button></div>
     <p class="note">精算タブの「スコア記録から取り込む」で、合計を精算の「最終スコア」に入れられます。左の番号を押すとその半荘を削除します。</p>
   </section>
 </main>
@@ -218,7 +247,7 @@ const KEY='mj-ui-v1';
 let seq=0;
 const nid=()=>'i'+Date.now().toString(36)+(seq++)+Math.random().toString(36).slice(2,7);  // 複数の端末で同時に作ってもぶつからないようにランダムを足す
 const mkP=()=>({id:nid(),name:'',sign:1,score:'',paid:'',weight:'1'});
-const fresh=()=>({players:[mkP(),mkP(),mkP(),mkP()],rateMode:'3',custom:'',fee:'',weightOn:false,exOn:false,exPayer:'fee',unit:1,games:[],mode:'seisan'});
+const fresh=()=>({players:[mkP(),mkP(),mkP(),mkP()],rateMode:'3',custom:'',fee:'',weightOn:false,exOn:false,exPayer:'fee',unit:1,games:[],mode:'seisan',rules:null});
 let S=fresh();
 // 端末ごとに覚えておくのは表示中のタブだけ（入力内容は卓ごとに DB に保存）
 try{S.mode=(JSON.parse(localStorage.getItem(KEY))||{}).mode||'games'}catch(e){S.mode='games'}
@@ -272,6 +301,12 @@ const gcell=(g,id)=>g.s[id]||(g.s[id]={sign:1,v:''});
 const gval=(g,id)=>{const c=g.s[id];return c?c.sign*num(c.v):0};
 const pt=v=>{const r=Math.round(v*10)/10;return(r>0?'+':r<0?'−':'±')+Math.abs(r).toLocaleString('ja-JP')};
 const has=v=>String(v??'').trim()!=='';
+// 確認ダイアログ（アプリと同じデザイン）。onOk は「OK」を押した処理の中でそのまま実行する（スマホで入力欄にフォーカスしてキーボードを出せるように）
+function ask(msg,o={}){return new Promise(res=>{const d=$('#dlg'),ok=$('#dlgOk'),no=$('#dlgNo');
+  $('#dlgT').textContent=o.title||'確認';$('#dlgM').textContent=msg;ok.textContent=o.ok||'OK';ok.className='btn '+(o.danger?'dng':'pri');
+  no.textContent=o.cancel||'キャンセル';no.hidden=!!o.alert;d.hidden=false;
+  const close=v=>{d.hidden=true;ok.onclick=no.onclick=null;if(v&&o.onOk)o.onOk();res(v)};ok.onclick=()=>close(true);no.onclick=()=>close(false)})}
+const guard=(cond,msg,fn,o={})=>{if(cond)ask(msg,{danger:true,...o,onOk:fn});else fn()};
 // 行の状態：0も明示的に入力したものだけ「入力済み」。全員入力済み かつ 合計0 で「確定」
 const openRows=new Set();  // この端末で編集中（確定を解除した／入力中）の行
 const rowSt=g=>{const ps=S.players,f=ps.filter(p=>has(g.s[p.id]?.v)).length,sum=ps.reduce((a,p)=>a+gval(g,p.id),0);
@@ -283,7 +318,7 @@ function advance(g){if(!isConf(g)||S.games[S.games.length-1]!==g)return false;co
 // 確定した行はグレー表示・入力不可（押すと確認して解除）
 function paintConf(){S.games.forEach(g=>{const tr=document.querySelector(`tr[data-g="${g.id}"]`);if(!tr)return;const c=isConf(g);tr.classList.toggle('conf',c);
   tr.querySelectorAll('input').forEach(el=>{if(c)el.setAttribute('readonly','');else el.removeAttribute('readonly')})})}
-function unlockRow(g){const n=S.games.indexOf(g)+1;if(!confirm(`第${n}半荘は確定済みです。\n変更すると確定が解除されます。変更しますか？`))return false;openRows.add(g.id);paintConf();return true}
+function unlockRow(g,then){const n=S.games.indexOf(g)+1;ask(`第${n}半荘は確定済みです。\n変更すると確定が解除されます。変更しますか？`,{title:'確定済みの半荘',ok:'変更する',onOk:()=>{openRows.add(g.id);paintConf();if(then)then()}})}
 // 人数を減らすと消える入力の一覧
 const lossOf=p=>{const l=[];if(has(p.name))l.push('名前');const gn=S.games.filter(g=>has(g.s[p.id]?.v)).length;if(gn)l.push(`スコア記録 ${gn}半荘分`);
   if(has(p.score))l.push('最終スコア');if(has(p.paid))l.push('場代の立替');if((p.items||[]).some(it=>has(it.label)||has(it.amount)))l.push('個別費用');return l};
@@ -314,7 +349,7 @@ function calcG(){
   $('#gwarn').innerHTML=ws.join('');
   save();
 }
-function all(){rMode();rMembers();rRate();rScores();rFees();rExtras();rUnit();calc();rGames()}
+function all(){rMode();rMembers();rRate();rScores();rFees();rExtras();rUnit();calc();rGames();rRuleCard()}
 
 function calc(){
   const ps=S.players,n=ps.length,r=rate(),z=()=>Array(n).fill(0);
@@ -386,7 +421,7 @@ document.addEventListener('input',e=>{
   }
 });
 document.addEventListener('click',e=>{const el=e.target;if(!(el.dataset&&el.dataset.k==='gv'&&el.hasAttribute('readonly')))return;
-  const g=S.games.find(x=>x.id===el.dataset.g);if(!g)return;el.blur();if(unlockRow(g)){el.focus();try{const n=el.value.length;el.setSelectionRange(n,n)}catch(x){}}});
+  const g=S.games.find(x=>x.id===el.dataset.g);if(!g)return;el.blur();unlockRow(g,()=>{el.focus();try{const n=el.value.length;el.setSelectionRange(n,n)}catch(x){}})});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.k==='ipayer'){const it=item(t);if(it){it.payer=t.value;calc()}}});
 let resetArm=0;
@@ -396,25 +431,25 @@ document.addEventListener('click',e=>{
   if(b.id==='gimport'){const rows=S.games.filter(g=>!rowSt(g).none);if(!rows.length){$('#imsg').textContent='スコア記録がまだありません';return}
     const bad=S.games.map((g,i)=>[g,i]).filter(([g])=>{const st=rowSt(g);return !st.none&&!st.all}).map(([g,i])=>`第${i+1}半荘`);
     if(bad.length){$('#imsg').textContent=`⚠ ${bad.join('・')}に未入力があるため取り込めません（0の人も0と入力してください）`;return}
-    if(S.players.some(p=>has(p.score))&&!confirm('⚠ 入力済みの最終スコアがスコア記録の合計で上書きされます。\n取り込みますか？'))return;S.players.forEach(p=>{const t=Math.round(rows.reduce((a,g)=>a+gval(g,p.id),0)*10)/10;p.sign=t<0?-1:1;p.score=String(Math.abs(t))});rScores();calc();$('#imsg').textContent=`スコア記録（${rows.length}半荘）の合計を取り込みました`;return}
+    return guard(S.players.some(p=>has(p.score)),'入力済みの最終スコアが、スコア記録の合計で上書きされます。\n取り込みますか？',()=>{S.players.forEach(p=>{const t=Math.round(rows.reduce((a,g)=>a+gval(g,p.id),0)*10)/10;p.sign=t<0?-1:1;p.score=String(Math.abs(t))});rScores();calc();$('#imsg').textContent=`スコア記録（${rows.length}半荘）の合計を取り込みました`},{title:'上書きの確認',ok:'取り込む'})}
   if(b.dataset.rate){if(b.dataset.rate==='c'&&!S.custom)S.custom=String(rate());S.rateMode=b.dataset.rate;rRate();if(S.rateMode==='c')$('#custom').focus();return calc()}
   if(b.dataset.unit){S.unit=+b.dataset.unit;rUnit();return calc()}
   if((b.id==='plus'||b.id==='plus2')&&S.players.length<8){S.players.push(mkP());return all()}
-  if((b.id==='minus'||b.id==='minus2')&&S.players.length>2){const last=S.players[S.players.length-1],ls=lossOf(last);if(ls.length&&!confirm(`⚠ ${nm(last,S.players.length-1)} の入力（${ls.join('・')}）が消えます。\n元に戻せません。人数を減らしますか？`))return;const g=S.players.pop();if(S.exPayer===g.id)S.exPayer='fee';S.players.forEach(p=>(p.items||[]).forEach(it=>{if(it.payer===g.id)it.payer='fee'}));return all()}
+  if((b.id==='minus'||b.id==='minus2')&&S.players.length>2){const last=S.players[S.players.length-1],ls=lossOf(last);return guard(ls.length,`${nm(last,S.players.length-1)} の入力（${ls.join('・')}）が消えます。\n元に戻せません。人数を減らしますか？`,()=>{const g=S.players.pop();if(S.exPayer===g.id)S.exPayer='fee';S.players.forEach(p=>(p.items||[]).forEach(it=>{if(it.payer===g.id)it.payer='fee'}));all()},{title:'入力が消えます',ok:'減らす'})}
   if(b.id==='copy'){const t=calc.text;const done=()=>{$('#cmsg').textContent='コピーしました'};
     try{navigator.clipboard.writeText(t).then(done,()=>fb(t))}catch(err){fb(t)}return}
-  if(b.id==='reset'||b.id==='reset2'){if(resetArm){if(b.id==='reset2'&&S.mode==='games'){S.games=[]}else{const o=S;S=fresh();S.players.forEach((p,i)=>{if(o.players[i])p.id=o.players[i].id});S.games=o.games;S.mode=o.mode}resetArm=0;b.textContent='リセット';$('#cmsg').textContent='';return all()}resetArm=1;b.textContent='もう一度押すとリセット';setTimeout(()=>{resetArm=0;b.textContent='リセット'},3000);return}
+  if(b.id==='reset'||b.id==='reset2'){if(resetArm){if(b.id==='reset2'&&S.mode==='games'){S.games=[]}else{const o=S;S=fresh();S.players.forEach((p,i)=>{if(o.players[i])p.id=o.players[i].id});S.games=o.games;S.mode=o.mode;S.rules=o.rules}resetArm=0;b.textContent='リセット';$('#cmsg').textContent='';return all()}resetArm=1;b.textContent='もう一度押すとリセット';setTimeout(()=>{resetArm=0;b.textContent='リセット'},3000);return}
   const act=b.dataset.act;if(!act)return;
   const gm=b.dataset.g&&S.games.find(g=>g.id===b.dataset.g);
   if(act==='gadd'){S.games.push({id:nid(),t:Date.now(),s:{}});return rGames()}
-  if(act==='gsign'&&gm){if(isConf(gm)&&!unlockRow(gm))return;const c=gcell(gm,b.dataset.id);c.sign*=-1;b.className='gsg '+(c.sign>0?'p':'m');b.textContent=c.sign>0?'＋':'−';const a=document.activeElement;if(!(a&&a.dataset&&a.dataset.g===gm.id&&a.dataset.k==='gv')){openRows.delete(gm.id);if(advance(gm))return rGames()}return calcG()}
+  if(act==='gsign'&&gm){if(isConf(gm)){unlockRow(gm,()=>b.click());return}const c=gcell(gm,b.dataset.id);c.sign*=-1;b.className='gsg '+(c.sign>0?'p':'m');b.textContent=c.sign>0?'＋':'−';const a=document.activeElement;if(!(a&&a.dataset&&a.dataset.g===gm.id&&a.dataset.k==='gv')){openRows.delete(gm.id);if(advance(gm))return rGames()}return calcG()}
   if(act==='gfill'&&gm){if(!rowSt(gm).othersFilled)return;const ps=S.players,l=ps[ps.length-1];const rest=ps.slice(0,-1).reduce((a,p)=>a+gval(gm,p.id),0);const v=Math.round(-rest*10)/10;const c=gcell(gm,l.id);c.sign=v<0?-1:1;c.v=String(Math.abs(v));openRows.delete(gm.id);advance(gm);return rGames()}
-  if(act==='gdel'&&gm){const n=S.games.indexOf(gm)+1;if(S.players.some(p=>has(gm.s[p.id]?.v))&&!confirm(`⚠ 第${n}半荘に入力済みのスコアがあります。\n削除すると元に戻せません。削除しますか？`))return;S.games=S.games.filter(g=>g!==gm);return rGames()}
+  if(act==='gdel'&&gm){const n=S.games.indexOf(gm)+1;return guard(S.players.some(p=>has(gm.s[p.id]?.v)),`第${n}半荘に入力済みのスコアがあります。\n削除すると元に戻せません（履歴からは戻せます）。削除しますか？`,()=>{S.games=S.games.filter(g=>g!==gm);rGames()},{title:'半荘の削除',ok:'削除する'})}
     if(act==='sign'){const p=S.players[idx(b.dataset.id)];p.sign*=-1;b.className='sign '+(p.sign>0?'p':'m');b.textContent=p.sign>0?'＋':'−';return calc()}
   if(act==='bulk'){const v=$('#exPayer').value;if(!v)return;S.exPayer=v;S.players.forEach(p=>(p.items||[]).forEach(it=>it.payer=v));rExtras();return calc()}
   if(act==='addi'){S.players[idx(b.dataset.id)].items.push(newItem());rExtras();return calc()}
-  if(act==='deli'){const p=S.players[idx(b.dataset.id)];const it=p.items.find(it=>it.id===b.dataset.i);if(it&&(has(it.label)||has(it.amount))&&!confirm('⚠ 入力済みの明細を削除します。元に戻せません。よろしいですか？'))return;p.items=p.items.filter(it=>it.id!==b.dataset.i);rExtras();return calc()}
-  if(act==='full'){if(S.players.some(p=>p.id!==b.dataset.id&&has(p.paid))&&!confirm('⚠ 他の人に入力済みの立替額が消えます。全額をこの人の立替にしますか？'))return;S.players.forEach(p=>p.paid=p.id===b.dataset.id?String(num(S.fee)||''):'');rFees();return calc()}
+  if(act==='deli'){const p=S.players[idx(b.dataset.id)];const it=p.items.find(it=>it.id===b.dataset.i);return guard(it&&(has(it.label)||has(it.amount)),'入力済みの明細を削除します。\n元に戻せません（履歴からは戻せます）。よろしいですか？',()=>{p.items=p.items.filter(it=>it.id!==b.dataset.i);rExtras();calc()},{title:'明細の削除',ok:'削除する'})}
+  if(act==='full'){const id=b.dataset.id;return guard(S.players.some(p=>p.id!==id&&has(p.paid)),'他の人に入力済みの立替額が消えます。\n全額をこの人の立替にしますか？',()=>{S.players.forEach(p=>p.paid=p.id===id?String(num(S.fee)||''):'');rFees();calc()},{title:'立替額の上書き',ok:'全額にする'})}
   if(act==='fill'){const ps=S.players,l=ps[ps.length-1];if(!ps.slice(0,-1).every(p=>has(p.score)))return;const rest=ps.slice(0,-1).reduce((a,p)=>a+p.sign*num(p.score),0);const v=Math.round(-rest*10)/10;l.sign=v<0?-1:1;l.score=String(Math.abs(v));rScores();return calc()}
 });
 // 入力欄にカーソルを合わせたら、最後の文字の右にカーソルを置く
@@ -444,7 +479,7 @@ const pad=n=>String(n).padStart(6,'0');
 const RO_MS=24*60*60*1000;
 let ro=false,lastUpd=0;
 function applyRO(){$('#rotip').hidden=!ro;document.querySelectorAll('#m-games input,#m-games button,#m-seisan input,#m-seisan select,#m-seisan button,#reset2').forEach(el=>{
-  if(el.id==='copy')return;if(ro){if(!el.disabled){el.disabled=true;el.dataset.ro='1'}}else if(el.dataset.ro){el.disabled=false;delete el.dataset.ro}})}
+  if(el.id==='copy'||el.dataset.tm==='rview')return;if(ro){if(!el.disabled){el.disabled=true;el.dataset.ro='1'}}else if(el.dataset.ro){el.disabled=false;delete el.dataset.ro}})}
 function checkRO(){if(!room||ro||!lastUpd)return;if(Date.now()-lastUpd>RO_MS){ro=true;pend={};keepPend();applyRO()}}
 setInterval(checkRO,60000);
 const me=nid();
@@ -452,7 +487,7 @@ let room=null,synced={},srv={},pend={},late={},chan=null,editing={},ptimer=0,app
 // 値の比較（DBの jsonb はキーの並び順が変わるので、並べ替えてから比べる）
 const canon=v=>JSON.stringify(v??null,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,y)=>(o[y]=x[y],o),{}):x);
 const eq=(a,b)=>canon(a)===canon(b);
-const SCAL=['rateMode','custom','fee','weightOn','exOn','exPayer','unit'],PF=['name','sign','score','paid','weight'],IF=['label','amount','payer'];
+const SCAL=['rateMode','custom','fee','weightOn','exOn','exPayer','unit','rules'],PF=['name','sign','score','paid','weight'],IF=['label','amount','payer'];
 const homeMsg=t=>{$('#homemsg').textContent=t};
 const setSync=t=>{$('#sync').textContent=t};
 const PKEY=()=>'mj-pend-'+room;
@@ -460,14 +495,14 @@ const keepPend=()=>{try{Object.keys(pend).length?localStorage.setItem(PKEY(),JSO
 const isNet=err=>!navigator.onLine||/fetch|network|Load failed|abort/i.test(String(err&&(err.message||err)));
 // 状態 S ⇔ 項目ごとの {key: value}
 // 初期値と同じ値は「なし（null）」として扱い、保存しない（画面表示で自動的にできた値で他人の入力を上書きしないため）
-const DEF={rateMode:'3',custom:'',fee:'',weightOn:false,exOn:false,exPayer:'fee',unit:1,name:'',sign:1,score:'',paid:'',weight:'1',label:'',amount:'',payer:'fee'};
+const DEF={rules:null,rateMode:'3',custom:'',fee:'',weightOn:false,exOn:false,exPayer:'fee',unit:1,name:'',sign:1,score:'',paid:'',weight:'1',label:'',amount:'',payer:'fee'};
 const nz=(v,d)=>v===undefined||v===null||eq(v,d)?null:v;
 function flat(st){const m={};SCAL.forEach(k=>m[k]=nz(st[k],DEF[k]));m['order:players']=st.players.map(p=>p.id);
   st.players.forEach(p=>{PF.forEach(f=>m[`p:${p.id}:${f}`]=nz(p[f],DEF[f]));
     (p.items||[]).forEach(it=>{m[`item:${p.id}:${it.id}`]={t:it.t||0};IF.forEach(f=>m[`i:${p.id}:${it.id}:${f}`]=nz(it[f],DEF[f]))})});
   st.games.forEach(g=>{m[`game:${g.id}`]={t:g.t||0};for(const pid in g.s){const c=g.s[pid];m[`g:${g.id}:${pid}`]=nz({sign:c.sign,v:c.v},{sign:1,v:''})}});return m}
 const byT=(a,b)=>(a.t-b.t)||(a.id<b.id?-1:a.id>b.id?1:0);
-function unflat(m){const st=fresh();SCAL.forEach(k=>{if(m[k]!=null)st[k]=m[k]});
+function unflat(m){const st=fresh();SCAL.forEach(k=>{if(m[k]!=null)st[k]=typeof m[k]==='object'?JSON.parse(JSON.stringify(m[k])):m[k]});
   st.players=(m['order:players']||[]).map(id=>{const p={id,name:'',sign:1,score:'',paid:'',weight:'1'};PF.forEach(f=>{if(m[`p:${id}:${f}`]!=null)p[f]=m[`p:${id}:${f}`]});
     const pre=`item:${id}:`,its=[];for(const k in m)if(k.startsWith(pre)&&m[k]){const iid=k.slice(pre.length);its.push({id:iid,t:m[k].t||0,label:m[`i:${id}:${iid}:label`]??'',amount:m[`i:${id}:${iid}:amount`]??'',payer:m[`i:${id}:${iid}:payer`]??'fee'})}
     if(its.length)p.items=its.sort(byT);return p});
@@ -609,17 +644,125 @@ async function openHist(){$('#hist').hidden=false;$('#histlist').innerHTML='<p c
 async function restoreTo(m){
   const after=histRows.filter(x=>x.changed_at.slice(0,16)>m);if(!after.length)return;
   const pt=histRows.find(x=>x.changed_at.slice(0,16)===m);
-  if(!confirm(`⚠ ${fmtT(pt.changed_at)} の状態に戻します。\nそれ以降の変更（${after.length}件）が取り消されます。\n（戻した操作も履歴に残るので、やり直せます）`))return;
+  if(!await ask(`${fmtT(pt.changed_at)} の状態に戻します。\nそれ以降の変更（${after.length}件）が取り消されます。\n（戻した操作も履歴に残るので、やり直せます）`,{title:'この時点に戻す',ok:'戻す',danger:true}))return;
   await flush();
-  let cur;try{cur={};(await loadCells(room)).forEach(x=>cur[x.key]=x.value)}catch(e){return alert('読み込めませんでした。電波を確認してください')}
+  let cur;try{cur={};(await loadCells(room)).forEach(x=>cur[x.key]=x.value)}catch(e){return ask('読み込めませんでした。電波を確認してください',{title:'エラー',alert:true})}
   const val={...cur};after.forEach(x=>{val[x.key]=x.old_value??null});  // 新しい順に、変更前の値へ戻す
   const rows=Object.keys(val).filter(k=>!eq(val[k],cur[k])).map(k=>({key:k,base:cur[k]??null,value:val[k]??null}));
-  if(rows.length){const {data,error}=await sb.rpc('mj_put_if',{p_room:room,p_rows:rows});if(error)return alert('戻せませんでした：'+error.message);
-    if(data&&data.length)alert(`戻している間にほかの人が変更した ${data.length} 件は、その人の値のままにしました`)}
+  if(rows.length){const {data,error}=await sb.rpc('mj_put_if',{p_room:room,p_rows:rows});if(error)return ask('戻せませんでした：'+error.message,{title:'エラー',alert:true});
+    if(data&&data.length)await ask(`戻している間にほかの人が変更した ${data.length} 件は、その人の値のままにしました`,{title:'お知らせ',alert:true})}
   $('#hist').hidden=true;await resync();setSync(`${fmtT(pt.changed_at)} の状態に戻しました`)}
 $('#histbtn').addEventListener('click',()=>{if(room)openHist()});
 $('#histclose').addEventListener('click',()=>{$('#hist').hidden=true});
 $('#histlist').addEventListener('click',e=>{const b=e.target.closest('[data-hist]');if(b)restoreTo(b.dataset.hist)});
+// ===== ルール設定とスコア計算ツール =====
+const RDEF={4:{start:'25000',ret:'30000',uma:['30','10','-10','-30']},3:{start:'35000',ret:'40000',uma:['20','0','-20']}};
+const UMAP={4:[['なし',[0,0,0,0]],['5-10',[10,5,-5,-10]],['10-20',[20,10,-10,-20]],['10-30',[30,10,-10,-30]],['20-30',[30,20,-20,-30]]],3:[['なし',[0,0,0]],['0-10',[10,0,-10]],['0-20',[20,0,-20]],['0-30',[30,0,-30]]]};
+const RND={'56':'五捨六入','45':'四捨五入',floor:'切り捨て',ceil:'切り上げ',none:'しない（100点単位）'};
+const fmtN=v=>Number(v).toLocaleString('ja-JP');
+const okaPt=r=>r.oka?(num(r.ret)-num(r.start))*r.mode/1000:0;
+const umaTxt=u=>u.map(x=>(num(x)>0?'+':'')+num(x)).join(' / ');
+const ruleTxt=r=>`${r.mode}麻・${fmtN(r.start)}点持ち ${fmtN(r.ret)}点返し・ウマ ${umaTxt(r.uma)}・オカ${r.oka?'あり':'なし'}・端数${RND[r.round]}・飛び賞${r.tobi?' '+num(r.tobiPt)+'pt':'なし'}`;
+const draft=r=>r?JSON.parse(JSON.stringify(r)):(m=>({mode:m,start:RDEF[m].start,ret:RDEF[m].ret,uma:[...RDEF[m].uma],oka:true,round:'56',tobi:false,tobiPt:'10'}))(S.players.length===3?3:4);
+let tmCtx='setup',rd=null,tv=null;
+function rRuleCard(){$('#rulesum').innerHTML=S.rules?`<span>${esc(ruleTxt(S.rules))}</span><button class="btn sm" data-tm="rview">ルールを見る</button>`
+  :'<span class="hint" style="margin:0">未設定です（スコア計算ツールを使うには設定が必要です）</span><button class="btn sm pri" data-tm="rset">設定する</button>';applyRO()}
+const tmShow=h=>{$('#tmb').innerHTML=h;$('#tm').hidden=false};
+const tmClose=()=>{$('#tm').hidden=true};
+// ルールを見る（参照）
+function rRuleView(){const r=S.rules;tmShow(`<h2>ルール<button class="btn sm" data-tm="close">閉じる</button></h2>
+  <table class="rtab"><tbody>
+  <tr><td>人数</td><td>${r.mode}麻</td></tr><tr><td>持ち点</td><td>${fmtN(r.start)}点</td></tr><tr><td>返し</td><td>${fmtN(r.ret)}点</td></tr>
+  <tr><td>ウマ</td><td>${esc(umaTxt(r.uma))}</td></tr><tr><td>オカ</td><td>${r.oka?`あり（トップに ${pt(okaPt(r)*10/10)}）`:'なし'}</td></tr>
+  <tr><td>端数</td><td>${RND[r.round]}</td></tr><tr><td>飛び賞</td><td>${r.tobi?`あり（1人につき ${num(r.tobiPt)}pt）`:'なし'}</td></tr></tbody></table>
+  <div class="tbtns">${tmCtx==='tool'?'<button class="btn" data-tm="back">計算に戻る</button>':''}<button class="btn pri" data-tm="redit"${ro?' disabled':''}>変更</button></div>`)}
+// ルールの設定・変更
+function rRuleEdit(){const r=rd,n=r.mode,tool=tmCtx==='tool'&&!S.rules;
+  tmShow(`<h2>ルール設定${tool?'<small>スコア計算の前に設定してください</small>':''}</h2>
+  <div class="fld"><span class="lb">人数</span><div class="chips"><button class="btn sm${n===4?' on':''}" data-tm="rmode" data-v="4">4麻</button><button class="btn sm${n===3?' on':''}" data-tm="rmode" data-v="3">3麻</button></div></div>
+  <div class="fld row2"><label>持ち点<input class="num" data-rf="start" inputmode="numeric" value="${esc(r.start)}"></label><label>返し<input class="num" data-rf="ret" inputmode="numeric" value="${esc(r.ret)}"></label></div>
+  <div class="fld"><span class="lb">ウマ（順位ごとの pt）</span><div class="chips">${UMAP[n].map(([t,u])=>`<button class="btn sm${u.join()===r.uma.map(num).join()?' on':''}" data-tm="ruma" data-v="${u.join()}">${t}</button>`).join('')}</div>
+    <div class="umai" style="--n:${n}">${r.uma.map((u,i)=>`<label>${i+1}位<input class="num" data-rf="uma" data-i="${i}" value="${esc(u)}"></label>`).join('')}</div></div>
+  <label class="tog"><input type="checkbox" data-rf="oka"${r.oka?' checked':''}>オカあり（トップに <b id="okapt">${pt(okaPt(r)*10/10)}</b>）</label>
+  <div class="fld"><span class="lb">端数（素点の100点の位）</span><select data-rf="round">${Object.entries(RND).map(([k,t])=>`<option value="${k}"${r.round===k?' selected':''}>${t}</option>`).join('')}</select></div>
+  <div class="fld"><span class="lb">飛び賞</span><div class="chips"><button class="btn sm${!r.tobi?' on':''}" data-tm="rtobi" data-v="0">なし</button><button class="btn sm${r.tobi?' on':''}" data-tm="rtobi" data-v="1">あり</button>
+    ${r.tobi?`<span>1人につき</span><input class="num" data-rf="tobiPt" inputmode="decimal" value="${esc(r.tobiPt)}" style="width:70px"><span>pt</span>`:''}</div>
+    ${r.tobi?'<p class="hint">飛ばした人が、飛ばされた人から受け取ります</p>':''}</div>
+  <p class="note warn" id="rerr"></p>
+  <div class="tbtns"><button class="btn" data-tm="rcancel">キャンセル</button><button class="btn pri" data-tm="rsave">${tool?'保存して次へ':'保存'}</button></div>`)}
+function saveRule(){const r=rd,e=$('#rerr'),bad=t=>{e.textContent='⚠ '+t};
+  for(const k of ['start','ret'])if(!(num(r[k])>0))return bad('持ち点と返しを入力してください');
+  if(r.uma.some(u=>!has(u)||!isFinite(parseFloat(u))))return bad('ウマを入力してください');
+  if(Math.abs(r.uma.reduce((a,u)=>a+num(u),0))>0.01)return bad('ウマの合計が0になるようにしてください');
+  if(r.tobi&&!(num(r.tobiPt)>0))return bad('飛び賞の pt を入力してください');
+  S.rules={mode:r.mode,start:String(num(r.start)),ret:String(num(r.ret)),uma:r.uma.map(u=>String(num(u))),oka:!!r.oka,round:r.round,tobi:!!r.tobi,tobiPt:String(num(r.tobiPt)||10)};
+  save();rRuleCard();if(tmCtx==='tool'){tv=null;rCalc()}else rRuleView()}
+// 素点の端数処理（100点の位）。マイナスは絶対値で同じように処理
+function roundPts(x,mode){if(mode==='none')return x;const sg=x<0?-1:1,a=Math.abs(x),th=Math.floor(a/1000)*1000,rem=a-th;
+  const up=mode==='56'?rem>=600:mode==='45'?rem>=500:mode==='ceil'?rem>0:false;return sg*(th+(up?1000:0))}
+function calcScore(){const r=S.rules,v=tv;if(!v.rank||!has(v.raw))return null;const raw=v.sign*num(v.raw),rd2=roundPts(raw,r.round);
+  const lines=[[`素点 ${fmtN(raw)}点${rd2!==raw?` → ${fmtN(rd2)}点（${RND[r.round]}）`:''}`,''],[`返し ${fmtN(r.ret)}点との差`,(rd2-num(r.ret))/1000],[`ウマ（${v.rank}位）`,num(r.uma[v.rank-1])]];
+  if(v.rank===1&&r.oka)lines.push(['オカ（トップ）',okaPt(r)]);
+  if(r.tobi&&v.tobi==='did')lines.push([`飛び賞（${v.tobiN}人飛ばした）`,num(r.tobiPt)*v.tobiN]);
+  if(r.tobi&&v.tobi==='got')lines.push(['飛び賞（飛ばされた）',-num(r.tobiPt)]);
+  const tot=Math.round(lines.reduce((a,l)=>a+(typeof l[1]==='number'?l[1]:0),0)*10)/10;return {lines,tot}}
+// 計算画面
+function defTarget(){const ps=S.players,g=S.games.find(g=>!isConf(g)&&ps.some(p=>!has(g.s[p.id]?.v)))||S.games[S.games.length-1];return g?g.id:'new'}
+const defPlayer=gid=>{const g=S.games.find(x=>x.id===gid);const p=g&&S.players.find(p=>!has(g.s[p.id]?.v));return (p||S.players[0]).id};
+function rCalc(){const r=S.rules,n=r.mode;if(!tv){const gid=defTarget();tv={gid,pid:defPlayer(gid),rank:0,raw:'',sign:1,tobi:'none',tobiN:1,msg:''}}
+  if(tv.gid!=='new'&&!S.games.some(g=>g.id===tv.gid)){tv.gid=defTarget();tv.pid=defPlayer(tv.gid)}
+  if(!S.players.some(p=>p.id===tv.pid))tv.pid=defPlayer(tv.gid);if(tv.rank>n)tv.rank=0;
+  const gopts=S.games.map((g,i)=>`<option value="${g.id}"${g.id===tv.gid?' selected':''}>第${i+1}半荘${isConf(g)?'（確定済み）':''}</option>`).join('')+(S.games.length?'':`<option value="new" selected>第1半荘（新しく追加）</option>`);
+  const popts=S.players.map((p,i)=>`<option value="${p.id}"${p.id===tv.pid?' selected':''}>${esc(nm(p,i))}</option>`).join('');
+  tmShow(`<h2>点数からスコアを計算<button class="btn sm" data-tm="close">閉じる</button></h2>
+  <p class="hint" style="margin:0">${esc(ruleTxt(r))}</p>${S.players.length!==n?`<p class="note warn">⚠ メンバーは${S.players.length}人ですが、ルールは${n}麻です</p>`:''}
+  <div class="fld row2"><label>半荘<select data-cf="gid">${gopts}</select></label><label>プレイヤー<select data-cf="pid">${popts}</select></label></div>
+  <div class="fld"><span class="lb">順位</span><div class="chips">${Array.from({length:n},(_,i)=>`<button class="btn sm${tv.rank===i+1?' on':''}" data-tm="crank" data-v="${i+1}">${i+1}位</button>`).join('')}</div></div>
+  <div class="fld"><span class="lb">点数（終了時の持ち点）</span><div class="cpt"><button class="sign ${tv.sign>0?'p':'m'}" data-tm="csign" aria-label="符号を切り替え">${tv.sign>0?'＋':'−'}</button><input class="num" data-cf="raw" inputmode="numeric" placeholder="例 32400" value="${esc(tv.raw)}"><span>点</span></div></div>
+  ${r.tobi?`<div class="fld"><span class="lb">飛び</span><div class="chips">${[['none','なし'],['got','飛ばされた'],['did','飛ばした']].map(([k,t])=>`<button class="btn sm${tv.tobi===k?' on':''}" data-tm="ctobi" data-v="${k}">${t}</button>`).join('')}
+    ${tv.tobi==='did'?`<span class="count" style="margin-left:0"><button class="btn sm" data-tm="ctn" data-d="-1">−</button><b>${tv.tobiN}人</b><button class="btn sm" data-tm="ctn" data-d="1">＋</button></span>`:''}</div></div>`:''}
+  <div class="resb" id="cres"></div>
+  <p class="note" id="cmsg2">${esc(tv.msg||'')}</p>
+  <div class="tbtns"><button class="btn" data-tm="rview">ルールを確認・変更</button><button class="btn pri" data-tm="capply" id="capply">表に入れる</button></div>`);updCalc()}
+function updCalc(){const c=calcScore(),el=$('#cres');if(!el)return;$('#capply').disabled=!c||ro;
+  el.innerHTML=c?c.lines.map(([t,v])=>`<div class="ln"><span>${esc(t)}</span><span>${typeof v==='number'?pt(v):''}</span></div>`).join('')+`<div class="tot"><span>スコア</span><b>${pt(c.tot)}</b></div>`
+    :'<div class="ln"><span>順位と点数を入力すると、スコアを計算します</span></div>'}
+function applyCalc(){const c=calcScore();if(!c||ro)return;let g=S.games.find(x=>x.id===tv.gid);
+  const doIt=()=>{if(!g){g={id:nid(),t:Date.now(),s:{}};S.games.push(g);tv.gid=g.id}const cell=gcell(g,tv.pid);cell.sign=c.tot<0?-1:1;cell.v=String(Math.abs(c.tot));
+    openRows.delete(g.id);advance(g);rGames();const pi=S.players.findIndex(p=>p.id===tv.pid),n=S.games.indexOf(g)+1;
+    tv={gid:tv.gid,pid:defPlayer(tv.gid),rank:0,raw:'',sign:1,tobi:'none',tobiN:1,msg:`第${n}半荘の ${nm(S.players[pi],pi)} に ${pt(c.tot)} を入れました`};
+    if(isConf(g)){const ng=S.games[S.games.indexOf(g)+1];if(ng){tv.gid=ng.id;tv.pid=defPlayer(ng.id)}}rCalc()};
+  const over=()=>{const cur=g&&g.s[tv.pid];const pi=S.players.findIndex(p=>p.id===tv.pid);
+    guard(cur&&has(cur.v),`第${S.games.indexOf(g)+1}半荘の ${nm(S.players[pi],pi)} には ${pt(cur?cur.sign*num(cur.v):0)} が入っています。\n上書きしますか？`,doIt,{title:'上書きの確認',ok:'上書きする'})};
+  if(g&&isConf(g))unlockRow(g,over);else over()}
+// 操作
+$('#tm').addEventListener('click',e=>{const b=e.target.closest('[data-tm]');if(!b)return;const a=b.dataset.tm;
+  if(a==='close')return tmClose();
+  if(a==='back'){tmCtx='tool';return rCalc()}
+  if(a==='redit')return ask('ルールを変更すると、これから計算するスコアに反映されます。\n（入力済みのスコアは変わりません）\n変更しますか？',{title:'ルールの変更',ok:'変更する',onOk:()=>{rd=draft(S.rules);rRuleEdit()}});
+  if(a==='rcancel'){if(S.rules&&tmCtx==='setup')return rRuleView();if(S.rules&&tmCtx==='tool')return rCalc();return tmClose()}
+  if(a==='rsave')return saveRule();
+  if(a==='rmode'){const m=+b.dataset.v;if(m!==rd.mode){rd.mode=m;rd.start=RDEF[m].start;rd.ret=RDEF[m].ret;rd.uma=[...RDEF[m].uma]}return rRuleEdit()}
+  if(a==='ruma'){rd.uma=b.dataset.v.split(',');return rRuleEdit()}
+  if(a==='rtobi'){rd.tobi=b.dataset.v==='1';return rRuleEdit()}
+  if(a==='rview'){return rRuleView()}
+  if(a==='crank'){tv.rank=+b.dataset.v;return rCalc()}
+  if(a==='csign'){tv.sign*=-1;b.className='sign '+(tv.sign>0?'p':'m');b.textContent=tv.sign>0?'＋':'−';return updCalc()}
+  if(a==='ctobi'){tv.tobi=b.dataset.v;return rCalc()}
+  if(a==='ctn'){tv.tobiN=Math.min(S.rules.mode-1,Math.max(1,tv.tobiN+ +b.dataset.d));return rCalc()}
+  if(a==='capply')return applyCalc()});
+$('#tm').addEventListener('input',e=>{const el=e.target,f=el.dataset.rf,c=el.dataset.cf;
+  if(f){if(f==='uma')rd.uma[+el.dataset.i]=el.value;else if(f==='oka')rd.oka=el.checked;else rd[f]=el.value;const o=$('#okapt');if(o)o.textContent=pt(okaPt(rd)*10/10);
+    if(f==='uma')document.querySelectorAll('[data-tm=ruma]').forEach(x=>x.classList.toggle('on',x.dataset.v===rd.uma.map(num).join()));return}
+  if(c==='raw'){if(/^[-−ー]/.test(el.value)){tv.sign=-1;el.value=el.value.replace(/^[-−ー]/,'');const s2=el.previousElementSibling;s2.className='sign m';s2.textContent='−'}tv.raw=el.value.replace(/[^\d.]/g,'');return updCalc()}});
+$('#tm').addEventListener('change',e=>{const el=e.target,f=el.dataset.rf,c=el.dataset.cf;
+  if(f==='round'){rd.round=el.value;return}if(f==='oka'){rd.oka=el.checked;const o=$('#okapt');if(o)o.textContent=pt(okaPt(rd)*10/10);return}
+  if(c==='gid'){tv.gid=el.value;tv.pid=defPlayer(el.value);tv.msg='';return rCalc()}if(c==='pid'){tv.pid=el.value;tv.msg='';return}});
+// 入り口：ルールのカード（初期設定・参照）と、計算ツールのボタン
+document.addEventListener('click',e=>{const b=e.target.closest('#m-games [data-tm]');if(!b||!room)return;const a=b.dataset.tm;
+  if(a==='rset'){tmCtx='setup';rd=draft(null);return rRuleEdit()}
+  if(a==='rview'){tmCtx='setup';return rRuleView()}
+  if(a==='tool'){tmCtx='tool';tv=null;if(!S.rules){rd=draft(null);return rRuleEdit()}return rCalc()}});
 rMode();route();
 }
 </script>
