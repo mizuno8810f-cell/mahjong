@@ -81,6 +81,7 @@ main[hidden]{display:none}
 .tab.on{background:var(--bg);color:var(--accT)}
 #m-games{grid-template-columns:minmax(0,1fr)}
 .gtab{overflow-x:auto}
+.gnames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}.gnames .row{margin:4px 0}
 .gtbl{margin-top:0;table-layout:fixed;min-width:calc(28px + var(--n)*68px)}
 .gtbl th{text-align:center;font-weight:800;color:var(--ink);font-size:13px;max-width:7em;overflow:hidden;text-overflow:ellipsis;padding:8px 3px}
 .gtbl td{padding:6px 2px}
@@ -101,8 +102,12 @@ main[hidden]{display:none}
 </head>
 <body>
 <header><div class="in"><h1>麻雀精算</h1><button class="btn sm" id="reset2">リセット</button></div></header>
-<nav class="tabs"><div class="in"><button class="tab" data-mode="seisan">精算</button><button class="tab" data-mode="games">半荘記録</button></div></nav>
+<nav class="tabs"><div class="in"><button class="tab" data-mode="games">半荘記録</button><button class="tab" data-mode="seisan">精算</button></div></nav>
 <main class="wrap" id="m-games" hidden>
+  <section class="card">
+    <h2>メンバー<small>精算と共通</small></h2>
+    <div class="gnames" id="members2"></div>
+  </section>
   <section class="card">
     <h2>半荘記録<small>1半荘ごとのスコア（例 +22.5）</small></h2>
     <div id="games"></div>
@@ -184,7 +189,7 @@ const rate=()=>S.rateMode==='3'?30:S.rateMode==='5'?50:num(S.custom);
 function rMembers(){
   $('#cnt').textContent=S.players.length+'人';
   $('#minus').disabled=S.players.length<=2;$('#plus').disabled=S.players.length>=8;
-  $('#members').innerHTML=S.players.map((p,i)=>`<div class="row"><input data-k="name" data-id="${p.id}" value="${esc(p.name)}" placeholder="プレイヤー${i+1}" aria-label="${i+1}人目の名前"></div>`).join('');
+  $('#members').innerHTML=$('#members2').innerHTML=S.players.map((p,i)=>`<div class="row"><input data-k="name" data-id="${p.id}" value="${esc(p.name)}" placeholder="プレイヤー${i+1}" aria-label="${i+1}人目の名前"></div>`).join('');
 }
 function rRate(){
   document.querySelectorAll('[data-rate]').forEach(b=>b.classList.toggle('on',b.dataset.rate===S.rateMode));
@@ -301,7 +306,7 @@ document.addEventListener('input',e=>{
     const p=S.players[idx(el.dataset.id)];if(!p)return;
     if(k==='score'&&/^[-−ー]/.test(el.value)){p.sign=-1;el.value=el.value.replace(/^[-−ー]/,'');const s=el.previousElementSibling;s.className='sign m';s.textContent='−'}
     p[k]=el.value;
-    if(k==='name'){rScores();rFees();rExtras();rGames()}
+    if(k==='name'){document.querySelectorAll(`[data-k=name][data-id="${p.id}"]`).forEach(x=>{if(x!==el)x.value=el.value});rScores();rFees();rExtras();rGames()}
     return calc();
   }
 });
