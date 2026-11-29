@@ -1,6 +1,27 @@
 # 麻雀精算ツール 仕様
 
-`index.html` 1ファイルで完結（ビルド不要）。外部依存は Google Fonts の M PLUS Rounded 1c と、卓の共有用の supabase-js（jsDelivr の CDN、バージョン 2.45.4 固定）。
+ビルド不要。GitHub Pages に置くだけで動く。
+
+## ファイル構成
+| ファイル | 役割 |
+|---|---|
+| `index.html` | 画面の骨組み（HTML）と、各ファイルの読み込み |
+| `style.css` | 見た目 |
+| `js/core.js` | 共通：状態（S）・ID・数値や表示用の小さな関数 |
+| `js/ui.js` | 画面の共通部品：確認ダイアログ、入力欄の使い勝手（カーソル位置・±ボタン）、コピー |
+| `js/seisan.js` | 精算タブ：描画と精算の計算（送金リスト） |
+| `js/scores.js` | スコア記録タブ：表・確定・順位の色・合計 |
+| `js/sync.js` | 卓の共有：Supabase への保存・リアルタイム反映・オフライン・閲覧のみ・入室と退出 |
+| `js/history.js` | 変更履歴（バックアップ）：一覧と「この時点に戻す」 |
+| `js/tools.js` | ルール設定と便利ツール、スコアの長押し |
+| `js/main.js` | 全体：タブ切り替え・全体の描画・入力やボタンの操作・起動 |
+| `schema.sql` | Supabase のテーブル定義（SQL Editor で実行） |
+
+- JS はモジュールではなく、普通の `<script>` を順番に読み込む（どのファイルの関数・変数も共通の場所に置かれ、ほかのファイルからそのまま呼べる）。読み込み順は `index.html` の順（core → ui → seisan → scores → sync → history → tools → main）
+- **更新したら `index.html` の `?v=` の値（全ファイル共通）を変える**。スマホに残った古いファイルと新しい HTML が混ざって動かなくなるのを防ぐため
+- 書き方は Prettier（幅110）で整形している
+
+外部依存は Google Fonts の M PLUS Rounded 1c と、卓の共有用の supabase-js（jsDelivr の CDN、バージョン 2.45.4 固定）。
 データは Supabase に保存する。初回は Supabase の SQL Editor で `schema.sql` を実行してテーブルを作る。
 
 公開URL: https://mizuno8810f-cell.github.io/mahjong/ （ブランチ `claude/mahjong-score-app` への push で自動デプロイ）

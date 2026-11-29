@@ -1,0 +1,683 @@
+// 卓（部屋）の共有：Supabase への保存・リアルタイム反映・オフライン・閲覧のみ・入室と退出
+// このファイルは index.html から読み込む（読み込み順は index.html の <script> の順）。
+// どのファイルも同じ場所（グローバル）に関数・変数を置くので、ほかのファイルの関数をそのまま呼べる。
+
+// ===== 卓（部屋）の共有：Supabase =====
+// ・入力は項目ごとに保存。オンライン中は後から保存したほうが有効
+// ・電波がないとき／送れなかったときは端末にためておき、つながったら送る。
+//   このとき、入力した時点で知っていた値（base）からDBの値が変わっていたら送らない（新しい情報を優先）
+// ・ほかの人が編集中の欄は点線で表示（編集は止めない）
+const SB_URL = "https://atmkflbtpeuyciljwtzp.supabase.co",
+  SB_KEY =
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bWtmbGJ0cGV1eWNpbGp3dHpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTYyMTQsImV4cCI6MjEwMzU3MjIxNH0.2c2uf-MqsUIzDZh3hzGPIBGWeChCuE6tsoMaKHYqmIY";
+const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+const pad = (n) => String(n).padStart(6, "0");
+// 閲覧のみ：最終更新から24時間たった卓は編集できない
+const RO_MS = 24 * 60 * 60 * 1000;
+let ro = false,
+  lastUpd = 0;
+function applyRO() {
+  $("#rotip").hidden = !ro;
+  document
+    .querySelectorAll(
+      "#m-games input,#m-games button,#m-seisan input,#m-seisan select,#m-seisan button,#reset2",
+    )
+    .forEach((el) => {
+      if (el.id === "copy" || el.dataset.tm === "rview") return;
+      if (ro) {
+        if (!el.disabled) {
+          el.disabled = true;
+          el.dataset.ro = "1";
+        }
+      } else if (el.dataset.ro) {
+        el.disabled = false;
+        delete el.dataset.ro;
+      }
+    });
+}
+function checkRO() {
+  if (!room || ro || !lastUpd) return;
+  if (Date.now() - lastUpd > RO_MS) {
+    ro = true;
+    pend = {};
+    keepPend();
+    applyRO();
+  }
+}
+setInterval(checkRO, 60000);
+const me = nid();
+let room = null,
+  synced = {},
+  srv = {},
+  pend = {},
+  late = {},
+  chan = null,
+  editing = {},
+  ptimer = 0,
+  applyT = 0,
+  sending = false;
+// 値の比較（DBの jsonb はキーの並び順が変わるので、並べ替えてから比べる）
+const canon = (v) =>
+  JSON.stringify(v ?? null, (k, x) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.keys(x)
+          .sort()
+          .reduce((o, y) => ((o[y] = x[y]), o), {})
+      : x,
+  );
+const eq = (a, b) => canon(a) === canon(b);
+const SCAL = ["rateMode", "custom", "fee", "weightOn", "exOn", "exPayer", "unit", "rules"],
+  PF = ["name", "sign", "score", "paid", "weight"],
+  IF = ["label", "amount", "payer"];
+const homeMsg = (t) => {
+  $("#homemsg").textContent = t;
+};
+const setSync = (t) => {
+  $("#sync").textContent = t;
+};
+const PKEY = () => "mj-pend-" + room;
+const keepPend = () => {
+  try {
+    Object.keys(pend).length
+      ? localStorage.setItem(PKEY(), JSON.stringify(pend))
+      : localStorage.removeItem(PKEY());
+  } catch (e) {}
+};
+const isNet = (err) =>
+  !navigator.onLine || /fetch|network|Load failed|abort/i.test(String(err && (err.message || err)));
+// 状態 S ⇔ 項目ごとの {key: value}
+// 初期値と同じ値は「なし（null）」として扱い、保存しない（画面表示で自動的にできた値で他人の入力を上書きしないため）
+const DEF = {
+  rules: null,
+  rateMode: "3",
+  custom: "",
+  fee: "",
+  weightOn: false,
+  exOn: false,
+  exPayer: "fee",
+  unit: 1,
+  name: "",
+  sign: 1,
+  score: "",
+  paid: "",
+  weight: "1",
+  label: "",
+  amount: "",
+  payer: "fee",
+};
+const nz = (v, d) => (v === undefined || v === null || eq(v, d) ? null : v);
+function flat(st) {
+  const m = {};
+  SCAL.forEach((k) => (m[k] = nz(st[k], DEF[k])));
+  m["order:players"] = st.players.map((p) => p.id);
+  st.players.forEach((p) => {
+    PF.forEach((f) => (m[`p:${p.id}:${f}`] = nz(p[f], DEF[f])));
+    (p.items || []).forEach((it) => {
+      m[`item:${p.id}:${it.id}`] = { t: it.t || 0 };
+      IF.forEach((f) => (m[`i:${p.id}:${it.id}:${f}`] = nz(it[f], DEF[f])));
+    });
+  });
+  st.games.forEach((g) => {
+    m[`game:${g.id}`] = { t: g.t || 0 };
+    for (const pid in g.s) {
+      const c = g.s[pid];
+      m[`g:${g.id}:${pid}`] = nz({ sign: c.sign, v: c.v }, { sign: 1, v: "" });
+    }
+  });
+  return m;
+}
+const byT = (a, b) => a.t - b.t || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+function unflat(m) {
+  const st = fresh();
+  SCAL.forEach((k) => {
+    if (m[k] != null) st[k] = typeof m[k] === "object" ? JSON.parse(JSON.stringify(m[k])) : m[k];
+  });
+  st.players = (m["order:players"] || []).map((id) => {
+    const p = { id, name: "", sign: 1, score: "", paid: "", weight: "1" };
+    PF.forEach((f) => {
+      if (m[`p:${id}:${f}`] != null) p[f] = m[`p:${id}:${f}`];
+    });
+    const pre = `item:${id}:`,
+      its = [];
+    for (const k in m)
+      if (k.startsWith(pre) && m[k]) {
+        const iid = k.slice(pre.length);
+        its.push({
+          id: iid,
+          t: m[k].t || 0,
+          label: m[`i:${id}:${iid}:label`] ?? "",
+          amount: m[`i:${id}:${iid}:amount`] ?? "",
+          payer: m[`i:${id}:${iid}:payer`] ?? "fee",
+        });
+      }
+    if (its.length) p.items = its.sort(byT);
+    return p;
+  });
+  if (!st.players.length) st.players = fresh().players;
+  const gs = [];
+  for (const k in m) if (k.startsWith("game:") && m[k]) gs.push({ id: k.slice(5), t: m[k].t || 0, s: {} });
+  st.games = gs.sort(byT);
+  st.games.forEach((g) => {
+    const pre = `g:${g.id}:`;
+    for (const k in m) if (k.startsWith(pre) && m[k]) g.s[k.slice(pre.length)] = { ...m[k] };
+  });
+  return st;
+}
+// 自分の変更 → 変わった項目を送信待ちに入れる（base＝入力した時点で知っていたDBの値）
+function push() {
+  const m = flat(S);
+  for (const k in synced) if (!(k in m) && synced[k] !== null) m[k] = null;
+  let n = 0;
+  for (const k in m)
+    if (!eq(m[k], synced[k])) {
+      const v = m[k] ?? null;
+      synced[k] = v;
+      if (pend[k]) pend[k].v = v;
+      else pend[k] = { v, base: srv[k] ?? null, off: !navigator.onLine };
+      if (!navigator.onLine) pend[k].off = true;
+      n++;
+    }
+  if (n) {
+    keepPend();
+    clearTimeout(ptimer);
+    ptimer = setTimeout(flush, 250);
+    setSync(navigator.onLine ? "保存中…" : "オフライン：つながったら同期します");
+  }
+}
+async function flush() {
+  ptimer = 0;
+  if (!room) return;
+  if (sending) {
+    ptimer = setTimeout(flush, 250);
+    return;
+  }
+  const ks = Object.keys(pend);
+  if (!ks.length) return;
+  if (!navigator.onLine) {
+    ks.forEach((k) => (pend[k].off = true));
+    keepPend();
+    setSync("オフライン：つながったら同期します");
+    return;
+  }
+  sending = true;
+  const r = room,
+    sent = {};
+  ks.forEach((k) => (sent[k] = { ...pend[k] }));
+  const done = (k) => {
+    srv[k] = sent[k].v;
+    if (pend[k] && eq(pend[k].v, sent[k].v)) delete pend[k];
+    else if (pend[k]) {
+      pend[k].base = sent[k].v;
+      pend[k].off = false;
+    }
+  };
+  let err = null,
+    dropped = 0;
+  try {
+    const on = ks.filter((k) => !sent[k].off),
+      off = ks.filter((k) => sent[k].off);
+    // オンライン中の変更：そのまま保存（同じ欄を同時に編集したら後から保存したほうが有効）。10秒で打ち切り
+    if (on.length) {
+      const ac = new AbortController(),
+        tm = setTimeout(() => ac.abort(), 10000),
+        now = new Date().toISOString();
+      const { error } = await sb
+        .from("mj_cells")
+        .upsert(on.map((k) => ({ room_id: r, key: k, value: sent[k].v, updated_at: now })))
+        .abortSignal(ac.signal);
+      clearTimeout(tm);
+      if (error) throw error;
+      on.forEach(done);
+    }
+    // オフライン中・送れなかった変更：入力した時点で知っていたDBの値（base）のままなら保存。変わっていたら保存しない（mj_put_if）
+    if (off.length) {
+      const ac = new AbortController(),
+        tm = setTimeout(() => ac.abort(), 10000);
+      const { data, error } = await sb
+        .rpc("mj_put_if", {
+          p_room: r,
+          p_rows: off.map((k) => ({ key: k, base: sent[k].base, value: sent[k].v })),
+        })
+        .abortSignal(ac.signal);
+      clearTimeout(tm);
+      if (error) throw error;
+      const rej = {};
+      (data || []).forEach((x) => (rej[x.key] = x.value ?? null));
+      off.forEach((k) => {
+        if (!(k in rej) || eq(rej[k], sent[k].v)) return done(k); // 保存できた（打ち切った送信が実は届いていて、すでに同じ値だった場合も含む）
+        srv[k] = rej[k];
+        if (pend[k] && eq(pend[k].v, sent[k].v)) {
+          delete pend[k];
+          synced[k] = rej[k];
+          dropped++;
+          if (!patch(k, rej[k])) scheduleFull();
+        }
+      });
+    }
+  } catch (e) {
+    err = e;
+  }
+  sending = false;
+  keepPend();
+  if (room !== r) return;
+  if (!err) lastUpd = Date.now();
+  let lt = false;
+  for (const k in late)
+    if (!(k in pend)) {
+      const v = late[k];
+      delete late[k];
+      if (!eq(v, synced[k])) {
+        synced[k] = v;
+        if (!patch(k, v)) scheduleFull();
+        lt = true;
+      }
+    }
+  if (lt || dropped) {
+    calc();
+    calcG();
+  }
+  if (err) {
+    if (isNet(err)) {
+      ks.forEach((k) => {
+        if (pend[k]) pend[k].off = true;
+      });
+      keepPend();
+      setSync("オフライン：つながったら同期します");
+    } else setSync("⚠ 保存できませんでした（自動で再試行します）");
+    return;
+  }
+  if (dropped)
+    setSync(`⚠ オフライン中の変更 ${dropped} 件は、ほかの人の更新のほうが新しいため反映しませんでした`);
+  else setSync("同期済み ✓");
+  if (Object.keys(pend).length && !ptimer) ptimer = setTimeout(flush, 250);
+}
+// 他の人の変更 → 値だけなら該当欄を書き換え、構成の変更なら描き直し（入力中の欄は書き換えない）
+function patch(key, v) {
+  const a = key.split(":");
+  if (key === "custom" || key === "fee") {
+    S[key] = v ?? "";
+    const el = $("#" + key);
+    if (el && document.activeElement !== el) el.value = S[key];
+    if (key === "custom" && document.activeElement !== el) rRate();
+    return true;
+  }
+  if (key === "unit" || key === "rateMode") {
+    S[key] = v;
+    rRate();
+    rUnit();
+    return true;
+  }
+  if (a[0] === "p" && a[2] !== "name") {
+    const p = S.players.find((p) => p.id === a[1]);
+    if (!p) return false;
+    p[a[2]] = v ?? (a[2] === "sign" ? 1 : a[2] === "weight" ? "1" : "");
+    if (a[2] === "sign") {
+      const b = document.querySelector(`[data-act=sign][data-id="${p.id}"]`);
+      if (b) {
+        b.className = "sign " + (p.sign > 0 ? "p" : "m");
+        b.textContent = p.sign > 0 ? "＋" : "−";
+      }
+    } else {
+      const el = document.querySelector(`[data-k="${a[2]}"][data-id="${p.id}"]`);
+      if (el && document.activeElement !== el) el.value = p[a[2]];
+    }
+    return true;
+  }
+  if (a[0] === "g") {
+    const g = S.games.find((g) => g.id === a[1]);
+    if (!g || !S.players.some((p) => p.id === a[2])) return false;
+    g.s[a[2]] = v ? { ...v } : { sign: 1, v: "" };
+    const c = g.s[a[2]];
+    const el = document.querySelector(`[data-k=gv][data-g="${g.id}"][data-id="${a[2]}"]`);
+    if (!el) return false;
+    if (document.activeElement !== el) el.value = c.v;
+    const b = el.previousElementSibling;
+    b.className = "gsg " + (c.sign > 0 ? "p" : "m");
+    b.textContent = c.sign > 0 ? "＋" : "−";
+    return true;
+  }
+  if (a[0] === "i") {
+    const p = S.players.find((p) => p.id === a[1]),
+      it = p && (p.items || []).find((i) => i.id === a[2]);
+    if (!it) return false;
+    it[a[3]] = v ?? (a[3] === "payer" ? "fee" : "");
+    const el = document.querySelector(
+      `[data-k="${{ label: "ilabel", amount: "iamt", payer: "ipayer" }[a[3]]}"][data-i="${it.id}"]`,
+    );
+    if (el && document.activeElement !== el) el.value = it[a[3]];
+    return true;
+  }
+  return false;
+}
+const scheduleFull = () => {
+  clearTimeout(applyT);
+  applyT = setTimeout(fullApply, 80);
+};
+function onRemote(key, v) {
+  lastUpd = Date.now();
+  srv[key] = v ?? null;
+  // 自分の送信待ち・送信中の項目に届いた値は取っておき、送信が終わってから反映する
+  if (key in pend) {
+    late[key] = v ?? null;
+    return;
+  }
+  if (eq(synced[key], v)) return;
+  synced[key] = v ?? null;
+  if (patch(key, v)) {
+    calc();
+    calcG();
+  } else scheduleFull();
+}
+function fullApply() {
+  const a = document.activeElement,
+    k = a && a.tagName !== "BUTTON" && editKey(a);
+  let sel = null;
+  try {
+    sel = a.selectionStart;
+  } catch (e) {}
+  const mode = S.mode;
+  S = unflat(synced);
+  S.mode = mode;
+  all();
+  if (k) {
+    const el = [...document.querySelectorAll("input,select")].find((x) => editKey(x) === k);
+    if (el) {
+      el.focus();
+      try {
+        if (sel != null) el.setSelectionRange(sel, sel);
+      } catch (e) {}
+    }
+  }
+}
+// 入力欄 → 項目キー
+function editKey(el) {
+  const d = el.dataset || {};
+  if (el.id === "custom" || el.id === "fee") return el.id;
+  if (d.k === "gv" || d.act === "gsign") return `g:${d.g}:${d.id}`;
+  if (d.act === "sign") return `p:${d.id}:score`;
+  if (d.i && d.k) return `i:${d.id}:${d.i}:${{ ilabel: "label", iamt: "amount", ipayer: "payer" }[d.k]}`;
+  if (d.k && d.id && ["name", "score", "paid", "weight"].includes(d.k)) return `p:${d.id}:${d.k}`;
+  return null;
+}
+// ほかの人が編集中の欄に印を付ける（編集は止めない）
+function applyLocks() {
+  document.querySelectorAll("input,select,button.sign,button.gsg").forEach((el) => {
+    const k = editKey(el);
+    if (!k) return;
+    if (editing[k]) {
+      el.classList.add("ed");
+      el.title = "ほかの人が編集中";
+    } else if (el.classList.contains("ed")) {
+      el.classList.remove("ed");
+      el.title = "";
+    }
+  });
+}
+// 「編集中」の送信は回数制限があるので、1秒に1回までにまとめて、変わったときだけ送る
+let trWant = null,
+  trSent,
+  trT = 0,
+  trLast = 0;
+function track(f) {
+  trWant = f;
+  if (trT || !chan) return;
+  trT = setTimeout(
+    () => {
+      trT = 0;
+      if (!chan || trWant === trSent) return;
+      trSent = trWant;
+      trLast = Date.now();
+      chan.track({ f: trWant });
+    },
+    Math.max(0, 1000 - (Date.now() - trLast)),
+  );
+}
+document.addEventListener("focusin", (e) => {
+  if (e.target.tagName !== "BUTTON") track(editKey(e.target) || null);
+});
+document.addEventListener("focusin", (e) => {
+  const el = e.target;
+  if (el.dataset && el.dataset.k === "gv" && !el.hasAttribute("readonly")) openRows.add(el.dataset.g);
+});
+document.addEventListener("focusout", (e) => {
+  const el = e.target;
+  if (el.dataset && el.dataset.k === "gv") {
+    const gid = el.dataset.g,
+      to = e.relatedTarget;
+    if (!(to && to.dataset && to.dataset.g === gid && to.dataset.k === "gv"))
+      setTimeout(() => {
+        const a = document.activeElement;
+        if (a && a.dataset && a.dataset.g === gid && a.dataset.k === "gv") return;
+        openRows.delete(gid);
+        const g = S.games.find((x) => x.id === gid);
+        if (g && advance(g)) rGames();
+        else calcG();
+      }, 0);
+  }
+  if (el.tagName === "BUTTON") return;
+  track(null);
+  // 自分が入力していた間に届いたほかの人の値を、入力を終えたら画面に出す
+  const k = editKey(el);
+  if (k && !(k in pend) && k in synced)
+    setTimeout(() => {
+      if (document.activeElement !== el && patch(k, synced[k])) {
+        calc();
+        calcG();
+      }
+    }, 0);
+});
+// 入室・退出
+async function loadCells(no) {
+  const c = await sb.from("mj_cells").select("key,value,updated_at").eq("room_id", no).range(0, 9999);
+  if (c.error) throw c.error;
+  return c.data;
+}
+async function enter(no) {
+  if (!sb) {
+    homeMsg("通信ライブラリを読み込めませんでした。電波を確認して再読み込みしてください");
+    return;
+  }
+  homeMsg("接続中…");
+  let cells;
+  try {
+    const r = await sb.from("mj_rooms").select("id,created_at").eq("id", no).maybeSingle();
+    if (r.error) throw r.error;
+    if (!r.data) {
+      homeMsg(`部屋ID ${pad(no)} は見つかりません`);
+      history.replaceState(null, "", location.pathname);
+      return;
+    }
+    cells = await loadCells(no);
+    lastUpd = Date.parse(r.data.created_at) || 0;
+  } catch (e) {
+    homeMsg("接続できませんでした：" + (e.message || e));
+    return;
+  }
+  homeMsg("");
+  room = no;
+  synced = {};
+  srv = {};
+  pend = {};
+  late = {};
+  cells.forEach((x) => {
+    srv[x.key] = x.value;
+    synced[x.key] = x.value;
+    lastUpd = Math.max(lastUpd, Date.parse(x.updated_at) || 0);
+  });
+  ro = Date.now() - lastUpd > RO_MS;
+  // 前回送れなかった変更（端末に保存）を画面に戻し、つながっているので送る（閲覧のみの卓なら捨てる）
+  try {
+    pend = JSON.parse(localStorage.getItem(PKEY())) || {};
+  } catch (e) {
+    pend = {};
+  }
+  let roDropped = 0;
+  if (ro) {
+    roDropped = Object.keys(pend).length;
+    pend = {};
+    keepPend();
+  }
+  for (const k in pend) {
+    pend[k].off = true;
+    synced[k] = pend[k].v;
+  }
+  const mode = S.mode;
+  S = cells.length || Object.keys(pend).length ? unflat(synced) : fresh();
+  S.mode = mode;
+  openChan(no);
+  all();
+  applyRO();
+  if (roDropped)
+    setTimeout(
+      () => setSync(`⚠ 閲覧のみの卓のため、送れていなかった変更 ${roDropped} 件は反映しませんでした`),
+      1500,
+    );
+  if (Object.keys(pend).length) flush();
+}
+// リアルタイム接続。切れたら2秒後につなぎ直し、取りこぼしを読み直す
+function openChan(no) {
+  const ch = sb.channel("mj-room-" + no, { config: { presence: { key: me } } });
+  chan = ch;
+  trSent = undefined;
+  ch.on(
+    "postgres_changes",
+    { event: "*", schema: "public", table: "mj_cells", filter: "room_id=eq." + no },
+    (pl) => {
+      const n = pl.new;
+      if (n && n.key) onRemote(n.key, n.value);
+    },
+  )
+    .on("presence", { event: "sync" }, () => {
+      const st = ch.presenceState();
+      editing = {};
+      for (const k in st)
+        if (k !== me)
+          st[k].forEach((x) => {
+            if (x.f) editing[x.f] = 1;
+          });
+      applyLocks();
+    })
+    .subscribe((s) => {
+      if (chan !== ch) return;
+      if (s === "SUBSCRIBED") {
+        setSync(Object.keys(pend).length ? "保存中…" : "同期済み ✓");
+        trSent = undefined;
+        track(trWant);
+      } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") {
+        setSync(navigator.onLine ? "再接続中…" : "オフライン：つながったら同期します");
+        chan = null;
+        editing = {};
+        applyLocks();
+        setTimeout(() => {
+          sb.removeChannel(ch);
+          if (room === no && !chan) {
+            openChan(no);
+            resync();
+          }
+        }, 2000);
+      }
+    });
+}
+async function leave() {
+  if (ptimer) {
+    clearTimeout(ptimer);
+    ptimer = 0;
+    await flush();
+  }
+  if (chan) {
+    const ch = chan;
+    chan = null;
+    sb.removeChannel(ch);
+  }
+  room = null;
+  ro = false;
+  lastUpd = 0;
+  editing = {};
+  synced = {};
+  srv = {};
+  pend = {};
+  late = {};
+  const mode = S.mode;
+  S = fresh();
+  S.mode = mode;
+  rMode();
+}
+// 画面の切り替えは1つずつ順番に処理する（退出直後の参加などで重ならないように）
+let rq = Promise.resolve();
+function route() {
+  rq = rq.then(doRoute, doRoute);
+  return rq;
+}
+async function doRoute() {
+  const m = location.hash.match(/^#(\d{1,10})$/),
+    no = m ? +m[1] : 0;
+  if (no && no !== room) {
+    if (room) await leave();
+    await enter(no);
+  } else if (!no && room) await leave();
+  rMode();
+}
+window.addEventListener("hashchange", route);
+// つながったとき・スリープから戻ったとき：ためていた変更を送り、取りこぼした変更を読み直す
+async function resync() {
+  if (!room || !navigator.onLine) return;
+  await flush();
+  try {
+    const cells = await loadCells(room);
+    let ch = false;
+    cells.forEach((x) => {
+      srv[x.key] = x.value;
+      if (!(x.key in pend) && !eq(synced[x.key], x.value)) {
+        synced[x.key] = x.value;
+        ch = true;
+      }
+    });
+    if (ch) fullApply();
+  } catch (e) {}
+}
+window.addEventListener("online", resync);
+window.addEventListener("offline", () => {
+  if (room) setSync("オフライン：つながったら同期します");
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") resync();
+});
+setInterval(() => {
+  if (room && navigator.onLine && !ro && !sending && Object.keys(pend).length) flush();
+}, 5000);
+$("#create").addEventListener("click", async () => {
+  if (!sb) return homeMsg("通信ライブラリを読み込めませんでした");
+  homeMsg("作成中…");
+  // 部屋IDは 100000〜999999 のランダム（重複したら選び直す）
+  for (let i = 0; i < 8; i++) {
+    const id = 100000 + Math.floor(Math.random() * 900000);
+    const r = await sb.from("mj_rooms").insert({ id }).select("id").single();
+    if (!r.error) {
+      location.hash = "#" + pad(r.data.id);
+      return;
+    }
+    if (r.error.code !== "23505") return homeMsg("作成できませんでした：" + r.error.message);
+  }
+  homeMsg("作成できませんでした。もう一度お試しください");
+});
+const join = () => {
+  const v = $("#joinno").value.replace(/\D/g, "");
+  if (!+v) return homeMsg("部屋IDを入力してください");
+  location.hash = "#" + pad(+v);
+};
+$("#join").addEventListener("click", join);
+$("#joinno").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") join();
+});
+$("#leave").addEventListener("click", () => {
+  location.hash = "";
+});
+$("#share").addEventListener("click", () => {
+  const t = location.href;
+  const ok = () => setSync("URLをコピーしました");
+  try {
+    navigator.clipboard.writeText(t).then(ok, () => setSync(t));
+  } catch (e) {
+    setSync(t);
+  }
+});

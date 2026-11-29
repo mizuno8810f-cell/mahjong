@@ -1,0 +1,70 @@
+// 共通：状態（S）・ID・数値や表示用の小さな関数
+// このファイルは index.html から読み込む（読み込み順は index.html の <script> の順）。
+// どのファイルも同じ場所（グローバル）に関数・変数を置くので、ほかのファイルの関数をそのまま呼べる。
+
+const $ = (s) => document.querySelector(s);
+const KEY = "mj-ui-v1";
+let seq = 0;
+const nid = () => "i" + Date.now().toString(36) + seq++ + Math.random().toString(36).slice(2, 7); // 複数の端末で同時に作ってもぶつからないようにランダムを足す
+const mkP = () => ({ id: nid(), name: "", sign: 1, score: "", paid: "", weight: "1" });
+const fresh = () => ({
+  players: [mkP(), mkP(), mkP(), mkP()],
+  rateMode: "3",
+  custom: "",
+  fee: "",
+  weightOn: false,
+  exOn: false,
+  exPayer: "fee",
+  unit: 1,
+  games: [],
+  mode: "seisan",
+  rules: null,
+});
+let S = fresh();
+// 端末ごとに覚えておくのは表示中のタブだけ（入力内容は卓ごとに DB に保存）
+try {
+  S.mode = (JSON.parse(localStorage.getItem(KEY)) || {}).mode || "games";
+} catch (e) {
+  S.mode = "games";
+}
+const newItem = () => ({ id: nid(), t: Date.now(), label: "", amount: "", payer: S.exPayer || "fee" });
+const item = (el) => {
+  const p = S.players[idx(el.dataset.id)];
+  return p && (p.items || []).find((it) => it.id === el.dataset.i);
+};
+const save = () => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ mode: S.mode }));
+  } catch (e) {}
+  if (room) {
+    if (!ro) push();
+    applyLocks();
+    applyRO();
+  }
+};
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
+const num = (v) => {
+  const x = parseFloat(String(v ?? "").replace(/[,，\s]/g, ""));
+  return isFinite(x) ? x : 0;
+};
+const nm = (p, i) => p.name.trim() || "P" + (i + 1);
+const yen = (v) => "¥" + Math.round(Math.abs(v)).toLocaleString("ja-JP");
+const syen = (v) => (Math.round(v) > 0 ? "+" : Math.round(v) < 0 ? "−" : "±") + yen(v);
+const idx = (id) => S.players.findIndex((p) => p.id === id);
+const rate = () => (S.rateMode === "3" ? 30 : S.rateMode === "5" ? 50 : num(S.custom));
+
+// スコア記録モード
+const gcell = (g, id) => g.s[id] || (g.s[id] = { sign: 1, v: "" });
+const gval = (g, id) => {
+  const c = g.s[id];
+  return c ? c.sign * num(c.v) : 0;
+};
+const pt = (v) => {
+  const r = Math.round(v * 10) / 10;
+  return (r > 0 ? "+" : r < 0 ? "−" : "±") + Math.abs(r).toLocaleString("ja-JP");
+};
+const has = (v) => String(v ?? "").trim() !== "";
