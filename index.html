@@ -180,7 +180,7 @@ const item=el=>{const p=S.players[idx(el.dataset.id)];return p&&(p.items||[]).fi
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const x=parseFloat(String(v??'').replace(/[,，\s]/g,''));return isFinite(x)?x:0};
-const nm=(p,i)=>p.name.trim()||('プレイヤー'+(i+1));
+const nm=(p,i)=>p.name.trim()||('P'+(i+1));
 const yen=v=>'¥'+Math.round(Math.abs(v)).toLocaleString('ja-JP');
 const syen=v=>(Math.round(v)>0?'+':Math.round(v)<0?'−':'±')+yen(v);
 const idx=id=>S.players.findIndex(p=>p.id===id);
@@ -189,7 +189,7 @@ const rate=()=>S.rateMode==='3'?30:S.rateMode==='5'?50:num(S.custom);
 function rMembers(){
   $('#cnt').textContent=S.players.length+'人';
   $('#minus').disabled=S.players.length<=2;$('#plus').disabled=S.players.length>=8;
-  $('#members').innerHTML=$('#members2').innerHTML=S.players.map((p,i)=>`<div class="row"><input data-k="name" data-id="${p.id}" value="${esc(p.name)}" placeholder="プレイヤー${i+1}" aria-label="${i+1}人目の名前"></div>`).join('');
+  $('#members').innerHTML=$('#members2').innerHTML=S.players.map((p,i)=>`<div class="row"><input data-k="name" data-id="${p.id}" value="${esc(p.name)}" placeholder="P${i+1}" aria-label="${i+1}人目の名前"></div>`).join('');
 }
 function rRate(){
   document.querySelectorAll('[data-rate]').forEach(b=>b.classList.toggle('on',b.dataset.rate===S.rateMode));
@@ -335,6 +335,11 @@ document.addEventListener('click',e=>{
   if(act==='full'){S.players.forEach(p=>p.paid=p.id===b.dataset.id?String(num(S.fee)||''):'');rFees();return calc()}
   if(act==='fill'){const ps=S.players,l=ps[ps.length-1];const rest=ps.slice(0,-1).reduce((a,p)=>a+p.sign*num(p.score),0);const v=Math.round(-rest*10)/10;l.sign=v<0?-1:1;l.score=String(Math.abs(v));rScores();return calc()}
 });
+// 入力欄にカーソルを合わせたら、最後の文字の右にカーソルを置く
+let focusT=0;
+const toEnd=el=>{try{const n=el.value.length;el.setSelectionRange(n,n)}catch(e){}};
+document.addEventListener('focusin',e=>{const el=e.target;if(el.tagName!=='INPUT'||el.type==='checkbox')return;focusT=Date.now();setTimeout(()=>toEnd(el),0)});
+document.addEventListener('pointerup',e=>{const el=e.target;if(el.tagName==='INPUT'&&el.type!=='checkbox'&&Date.now()-focusT<500)setTimeout(()=>toEnd(el),0)});
 function fb(t){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();$('#cmsg').textContent=ok?'コピーしました':'コピーできませんでした。表を長押しで選択してください'}
 all();
 }
