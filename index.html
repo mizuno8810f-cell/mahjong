@@ -105,7 +105,7 @@ main[hidden]{display:none}
 <nav class="tabs"><div class="in"><button class="tab" data-mode="games">半荘記録</button><button class="tab" data-mode="seisan">精算</button></div></nav>
 <main class="wrap" id="m-games" hidden>
   <section class="card">
-    <h2>メンバー<small>精算と共通</small></h2>
+    <h2>メンバー<small>精算と共通</small><span class="count"><button class="btn" id="minus2" aria-label="人数を減らす">−</button><b id="cnt2">4人</b><button class="btn" id="plus2" aria-label="人数を増やす">＋</button></span></h2>
     <div class="gnames" id="members2"></div>
   </section>
   <section class="card">
@@ -187,8 +187,8 @@ const idx=id=>S.players.findIndex(p=>p.id===id);
 const rate=()=>S.rateMode==='3'?30:S.rateMode==='5'?50:num(S.custom);
 
 function rMembers(){
-  $('#cnt').textContent=S.players.length+'人';
-  $('#minus').disabled=S.players.length<=2;$('#plus').disabled=S.players.length>=8;
+  $('#cnt').textContent=$('#cnt2').textContent=S.players.length+'人';
+  $('#minus').disabled=$('#minus2').disabled=S.players.length<=2;$('#plus').disabled=$('#plus2').disabled=S.players.length>=8;
   $('#members').innerHTML=$('#members2').innerHTML=S.players.map((p,i)=>`<div class="row"><input data-k="name" data-id="${p.id}" value="${esc(p.name)}" placeholder="P${i+1}" aria-label="${i+1}人目の名前"></div>`).join('');
 }
 function rRate(){
@@ -318,8 +318,8 @@ document.addEventListener('click',e=>{
   if(b.dataset.mode){S.mode=b.dataset.mode;rMode();return save()}
   if(b.dataset.rate){if(b.dataset.rate==='c'&&!S.custom)S.custom=String(rate());S.rateMode=b.dataset.rate;rRate();if(S.rateMode==='c')$('#custom').focus();return calc()}
   if(b.dataset.unit){S.unit=+b.dataset.unit;rUnit();return calc()}
-  if(b.id==='plus'&&S.players.length<8){S.players.push(mkP());return all()}
-  if(b.id==='minus'&&S.players.length>2){const g=S.players.pop();if(S.exPayer===g.id)S.exPayer='fee';S.players.forEach(p=>(p.items||[]).forEach(it=>{if(it.payer===g.id)it.payer='fee'}));return all()}
+  if((b.id==='plus'||b.id==='plus2')&&S.players.length<8){S.players.push(mkP());return all()}
+  if((b.id==='minus'||b.id==='minus2')&&S.players.length>2){const g=S.players.pop();if(S.exPayer===g.id)S.exPayer='fee';S.players.forEach(p=>(p.items||[]).forEach(it=>{if(it.payer===g.id)it.payer='fee'}));return all()}
   if(b.id==='copy'){const t=calc.text;const done=()=>{$('#cmsg').textContent='コピーしました'};
     try{navigator.clipboard.writeText(t).then(done,()=>fb(t))}catch(err){fb(t)}return}
   if(b.id==='reset'||b.id==='reset2'){if(resetArm){if(b.id==='reset2'&&S.mode==='games'){S.games=[]}else{const o=S;S=fresh();S.players.forEach((p,i)=>{if(o.players[i])p.id=o.players[i].id});S.games=o.games;S.mode=o.mode}resetArm=0;b.textContent='リセット';$('#cmsg').textContent='';return all()}resetArm=1;b.textContent='もう一度押すとリセット';setTimeout(()=>{resetArm=0;b.textContent='リセット'},3000);return}
