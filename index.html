@@ -74,6 +74,16 @@ td.t{font-weight:800}
 #copy{background:var(--acc);color:#fff}
 .note{font-size:13px;color:var(--mute);margin:6px 0 0}
 .note.warn{color:var(--red)}
+main[hidden]{display:none}
+.tabs{background:var(--acc);padding:0 max(4vw,12px)}
+.tabs .in{max-width:1180px;margin:auto;display:flex;gap:6px}
+.tab{flex:1;height:44px;border:0;border-radius:12px 12px 0 0;background:#ffffff40;color:#fff;font-weight:800;cursor:pointer}
+.tab.on{background:var(--bg);color:var(--accT)}
+.gm{border-top:1px solid var(--line);padding:10px 0}.gm:first-child{border-top:0;padding-top:0}
+.grow{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,120px);gap:8px;align-items:center;margin:8px 0}
+.gt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.gt b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}.gt b.p{color:var(--pos)}.gt b.m{color:var(--red)}
+#gsend{background:var(--acc);color:#fff}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}
 .srow{grid-template-columns:minmax(0,1fr) 44px minmax(0,80px) minmax(0,84px)}
 .xi{grid-template-columns:minmax(0,1fr) minmax(0,96px)}.xi select{grid-column:1/2}
@@ -83,7 +93,24 @@ td.t{font-weight:800}
 </head>
 <body>
 <header><div class="in"><h1>麻雀精算</h1><button class="btn sm" id="reset2">リセット</button></div></header>
-<main class="wrap">
+<nav class="tabs"><div class="in"><button class="tab" data-mode="seisan">精算</button><button class="tab" data-mode="games">半荘記録</button></div></nav>
+<main class="wrap" id="m-games" hidden>
+<div class="col">
+  <section class="card">
+    <h2>半荘記録<small>1半荘ごとのスコア（例 +22.5）</small></h2>
+    <div id="games"></div>
+    <button class="btn sm add" data-act="gadd">＋ 半荘を追加</button>
+  </section>
+</div>
+<section class="card res">
+  <h2>累計</h2>
+  <div id="gtotal"></div>
+  <div id="gwarn"></div>
+  <div class="acts"><button class="btn" id="gsend" data-act="gsend">精算へ送る</button></div>
+  <p class="note">押すと、累計スコアを精算の「最終スコア」に上書きします。</p>
+</section>
+</main>
+<main class="wrap" id="m-seisan">
 <div class="col">
   <section class="card">
     <h2><span class="n">1</span>メンバー<span class="count"><button class="btn" id="minus" aria-label="人数を減らす">−</button><b id="cnt">4人</b><button class="btn" id="plus" aria-label="人数を増やす">＋</button></span></h2>
@@ -136,10 +163,12 @@ const KEY='mj-seisan-v1';
 let seq=0;
 const nid=()=>'i'+Date.now().toString(36)+(seq++);
 const mkP=()=>({id:nid(),name:'',sign:1,score:'',paid:'',weight:'1'});
-const fresh=()=>({players:[mkP(),mkP(),mkP(),mkP()],rateMode:'3',custom:'',fee:'',weightOn:false,exOn:false,exPayer:'fee',unit:1});
+const fresh=()=>({players:[mkP(),mkP(),mkP(),mkP()],rateMode:'3',custom:'',fee:'',weightOn:false,exOn:false,exPayer:'fee',unit:1,games:[],mode:'seisan'});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.players))S=fresh();
+if(!Array.isArray(S.games))S.games=[];
+if(!S.mode)S.mode='seisan';
 const newItem=()=>({id:nid(),label:'',amount:'',payer:S.exPayer||'fee'});
 const item=el=>{const p=S.players[idx(el.dataset.id)];return p&&(p.items||[]).find(it=>it.id===el.dataset.i)};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -184,7 +213,29 @@ function rExtras(){
   `<div class="sum"><span>個別費用 合計</span><b id="xsum"></b></div>`;
 }
 function rUnit(){document.querySelectorAll('[data-unit]').forEach(b=>b.classList.toggle('on',+b.dataset.unit===S.unit))}
-function all(){rMembers();rRate();rScores();rFees();rExtras();rUnit();calc()}
+function rMode(){document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===S.mode));$('#m-seisan').hidden=S.mode!=='seisan';$('#m-games').hidden=S.mode!=='games'}
+// 半荘記録モード
+const gcell=(g,id)=>g.s[id]||(g.s[id]={sign:1,v:''});
+const gval=(g,id)=>{const c=g.s[id];return c?c.sign*num(c.v):0};
+const pt=v=>{const r=Math.round(v*10)/10;return(r>0?'+':r<0?'−':'±')+Math.abs(r).toLocaleString('ja-JP')};
+let gdelArm='';
+function rGames(){
+  $('#games').innerHTML=S.games.length?S.games.map((g,gi)=>`<div class="gm"><div class="xph"><b>第${gi+1}半荘</b><button class="btn sm" data-act="gdel" data-g="${g.id}">${gdelArm===g.id?'もう一度で削除':'削除'}</button></div>`+
+    S.players.map((p,i)=>{const c=gcell(g,p.id);return `<div class="grow"><span class="nm">${esc(nm(p,i))}</span><button class="sign ${c.sign>0?'p':'m'}" data-act="gsign" data-g="${g.id}" data-id="${p.id}" aria-label="符号を切り替え">${c.sign>0?'＋':'−'}</button><input class="num" data-k="gv" data-g="${g.id}" data-id="${p.id}" value="${esc(c.v)}" inputmode="decimal" placeholder="0" aria-label="${esc(nm(p,i))}のスコア"></div>`}).join('')+
+    `<div class="sum" id="gs-${g.id}"></div></div>`).join(''):'<div class="empty">「＋ 半荘を追加」で1半荘ごとのスコアを記録できます</div>';
+  calcG();
+}
+function calcG(){
+  const ws=[];
+  S.games.forEach((g,gi)=>{const s=S.players.reduce((a,p)=>a+gval(g,p.id),0),ok=Math.abs(s)<0.05;
+    const e=document.getElementById('gs-'+g.id);
+    if(e)e.innerHTML=`<span>合計 <b class="${ok?'ok':'warn'}">${s>0?'+':''}${(Math.round(s*10)/10).toLocaleString('ja-JP')}${ok?' ✓':''}</b></span>${ok?'':`<button class="btn sm" data-act="gfill" data-g="${g.id}">最後の人で0に合わせる</button>`}`;
+    if(!ok)ws.push(`第${gi+1}半荘の合計が0になっていません`)});
+  $('#gtotal').innerHTML=`<p class="hint" style="margin:0 0 4px">${S.games.length}半荘</p>`+S.players.map((p,i)=>{const t=S.games.reduce((a,g)=>a+gval(g,p.id),0);return `<div class="gt"><span class="nm">${esc(nm(p,i))}</span><b class="${t>0.05?'p':t<-0.05?'m':''}">${pt(t)}</b></div>`}).join('');
+  $('#gwarn').innerHTML=ws.map(w=>`<p class="note warn">⚠ ${w}</p>`).join('');
+  save();
+}
+function all(){rMode();rMembers();rRate();rScores();rFees();rExtras();rUnit();calc();rGames()}
 
 function calc(){
   const ps=S.players,n=ps.length,r=rate(),z=()=>Array(n).fill(0);
@@ -239,12 +290,15 @@ document.addEventListener('input',e=>{
   if(el.id==='wOn'){S.weightOn=el.checked;rFees();return calc()}
   if(el.id==='exOn'){S.exOn=el.checked;rExtras();if(S.exOn){S.players.forEach(p=>{if(!p.items.length)p.items.push(newItem())});rExtras()}return calc()}
   if(!k||k==='ipayer')return;
+  if(k==='gv'){const g=S.games.find(g=>g.id===el.dataset.g);if(!g)return;const c=gcell(g,el.dataset.id);
+    if(/^[-−ー]/.test(el.value)){c.sign=-1;el.value=el.value.replace(/^[-−ー]/,'');const s=el.previousElementSibling;s.className='sign m';s.textContent='−'}
+    c.v=el.value;return calcG()}
   if(el.dataset.i){const it=item(el);if(it){it[k==='ilabel'?'label':'amount']=el.value;calc()}return}
   if(el.dataset.id&&!el.dataset.x){
     const p=S.players[idx(el.dataset.id)];if(!p)return;
     if(k==='score'&&/^[-−ー]/.test(el.value)){p.sign=-1;el.value=el.value.replace(/^[-−ー]/,'');const s=el.previousElementSibling;s.className='sign m';s.textContent='−'}
     p[k]=el.value;
-    if(k==='name'){rScores();rFees();rExtras()}
+    if(k==='name'){rScores();rFees();rExtras();rGames()}
     return calc();
   }
 });
@@ -253,14 +307,21 @@ document.addEventListener('change',e=>{const t=e.target;
 let resetArm=0;
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mode){S.mode=b.dataset.mode;rMode();return save()}
   if(b.dataset.rate){if(b.dataset.rate==='c'&&!S.custom)S.custom=String(rate());S.rateMode=b.dataset.rate;rRate();if(S.rateMode==='c')$('#custom').focus();return calc()}
   if(b.dataset.unit){S.unit=+b.dataset.unit;rUnit();return calc()}
   if(b.id==='plus'&&S.players.length<8){S.players.push(mkP());return all()}
   if(b.id==='minus'&&S.players.length>2){const g=S.players.pop();if(S.exPayer===g.id)S.exPayer='fee';S.players.forEach(p=>(p.items||[]).forEach(it=>{if(it.payer===g.id)it.payer='fee'}));return all()}
   if(b.id==='copy'){const t=calc.text;const done=()=>{$('#cmsg').textContent='コピーしました'};
     try{navigator.clipboard.writeText(t).then(done,()=>fb(t))}catch(err){fb(t)}return}
-  if(b.id==='reset'||b.id==='reset2'){if(resetArm){S=fresh();resetArm=0;b.textContent='リセット';$('#cmsg').textContent='';return all()}resetArm=1;b.textContent='もう一度押すとリセット';setTimeout(()=>{resetArm=0;b.textContent='リセット'},3000);return}
+  if(b.id==='reset'||b.id==='reset2'){if(resetArm){if(b.id==='reset2'&&S.mode==='games'){S.games=[]}else{const o=S;S=fresh();S.players.forEach((p,i)=>{if(o.players[i])p.id=o.players[i].id});S.games=o.games;S.mode=o.mode}resetArm=0;b.textContent='リセット';$('#cmsg').textContent='';return all()}resetArm=1;b.textContent='もう一度押すとリセット';setTimeout(()=>{resetArm=0;b.textContent='リセット'},3000);return}
   const act=b.dataset.act;if(!act)return;
+  const gm=b.dataset.g&&S.games.find(g=>g.id===b.dataset.g);
+  if(act==='gadd'){S.games.push({id:nid(),s:{}});return rGames()}
+  if(act==='gsign'&&gm){const c=gcell(gm,b.dataset.id);c.sign*=-1;b.className='sign '+(c.sign>0?'p':'m');b.textContent=c.sign>0?'＋':'−';return calcG()}
+  if(act==='gfill'&&gm){const ps=S.players,l=ps[ps.length-1];const rest=ps.slice(0,-1).reduce((a,p)=>a+gval(gm,p.id),0);const v=Math.round(-rest*10)/10;const c=gcell(gm,l.id);c.sign=v<0?-1:1;c.v=String(Math.abs(v));return rGames()}
+  if(act==='gdel'&&gm){if(gdelArm===gm.id){S.games=S.games.filter(g=>g!==gm);gdelArm=''}else{gdelArm=gm.id;setTimeout(()=>{if(gdelArm===gm.id){gdelArm='';rGames()}},3000)}return rGames()}
+  if(act==='gsend'){S.players.forEach(p=>{const t=Math.round(S.games.reduce((a,g)=>a+gval(g,p.id),0)*10)/10;p.sign=t<0?-1:1;p.score=t?String(Math.abs(t)):''});S.mode='seisan';return all()}
   if(act==='sign'){const p=S.players[idx(b.dataset.id)];p.sign*=-1;b.className='sign '+(p.sign>0?'p':'m');b.textContent=p.sign>0?'＋':'−';return calc()}
   if(act==='bulk'){const v=$('#exPayer').value;if(!v)return;S.exPayer=v;S.players.forEach(p=>(p.items||[]).forEach(it=>it.payer=v));rExtras();return calc()}
   if(act==='addi'){S.players[idx(b.dataset.id)].items.push(newItem());rExtras();return calc()}
