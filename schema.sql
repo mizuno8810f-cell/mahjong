@@ -55,6 +55,43 @@ begin
   end loop;
 end $$;
 
+-- 変更履歴（バックアップ）：mj_cells の値が変わるたびに、変更前・変更後を記録する
+-- アプリの「履歴」から、指定した時点の内容に戻せる
+create table if not exists public.mj_history (
+  id         bigint generated always as identity primary key,
+  room_id    bigint not null references public.mj_rooms(id) on delete cascade,
+  key        text   not null,
+  old_value  jsonb,
+  new_value  jsonb,
+  changed_at timestamptz not null default now()
+);
+create index if not exists mj_history_room_idx on public.mj_history (room_id, changed_at);
+alter table public.mj_history enable row level security;
+drop policy if exists "anon read mj_history" on public.mj_history;
+create policy "anon read mj_history" on public.mj_history for select using (true);
+
+create or replace function public.mj_log_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.value is not null then
+      insert into mj_history(room_id, key, old_value, new_value) values (new.room_id, new.key, null, new.value);
+    end if;
+  elsif new.value is distinct from old.value then
+    insert into mj_history(room_id, key, old_value, new_value) values (new.room_id, new.key, old.value, new.value);
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists mj_cells_history on public.mj_cells;
+create trigger mj_cells_history
+  after insert or update on public.mj_cells
+  for each row execute function public.mj_log_change();
+
 -- 変更をリアルタイムで他の端末へ届ける（Supabase Realtime）
 do $$
 begin
