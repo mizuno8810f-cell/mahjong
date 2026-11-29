@@ -3,7 +3,7 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches:
-      - claude/calendar-app-initial-screen-wrjtgm
+      - claude/mahjong-score-app
       - main
   workflow_dispatch:
 

@@ -1,49 +1,53 @@
--- カレンダーの予定を保存するテーブル
--- Supabase ダッシュボードの SQL Editor で実行してください。
+-- 麻雀スコアアプリのテーブル定義
+-- Supabase ダッシュボードの SQL Editor でまとめて実行してください。
 --
--- ※ この Supabase プロジェクトを他アプリと共有している場合でも衝突しないよう、
---    テーブル名に calendar_ の接頭辞を付けて名前空間を分けています。
+-- ※ 同じ Supabase プロジェクトを他アプリと共有しても衝突しないよう、
+--    テーブル名に mahjong_ の接頭辞を付けています。
 
-create table if not exists public.calendar_events (
+-- 旧カレンダーアプリのテーブルを削除（データも消えます）
+drop table if exists public.calendar_events;
+
+-- 対局（その日の卓・メンバー・ルール）
+create table if not exists public.mahjong_sessions (
+  id            uuid primary key default gen_random_uuid(),
+  title         text,                                  -- 任意のメモ（店名など）
+  played_on     date not null default current_date,
+  player_count  int  not null default 4 check (player_count in (3, 4)),
+  players       jsonb not null,                        -- ["A","B","C","D"]（起家順）
+  start_points  int  not null default 25000,           -- 持ち点
+  return_points int  not null default 30000,           -- 返し
+  uma           jsonb not null default '[20,10,-10,-20]', -- 着順ごとのウマ(pt)
+  rounding      text not null default 'round56',       -- round56 / round45 / floor / none
+  rate          int  not null default 0,               -- 1pt(=1000点)あたりの円
+  chip_rate     int  not null default 0,               -- チップ1枚あたりの円
+  fee           int  not null default 0,               -- 場代の合計(円)
+  created_at    timestamptz not null default now()
+);
+
+-- 半荘ごとの点数
+create table if not exists public.mahjong_games (
   id          uuid primary key default gen_random_uuid(),
-  owner       text not null default 'hayato', -- 'hayato' / 'shiori' / 'both'
-  category    text,                            -- 'play'（遊び）/ 'work'（仕事）/ null
-  title       text not null,
-  start_at    timestamptz not null,
-  end_at      timestamptz,
-  all_day     boolean not null default false,
-  description text,
+  session_id  uuid not null references public.mahjong_sessions(id) on delete cascade,
+  scores      jsonb not null,               -- 素点 [32000, 28000, ...]（players と同じ順）
+  chips       jsonb,                        -- チップ枚数 [2, -1, ...]（任意）
   created_at  timestamptz not null default now()
 );
 
--- すでにテーブルを作成済みの場合は、この2行を実行して列を追加してください:
-alter table public.calendar_events
-  add column if not exists owner text not null default 'hayato';
-alter table public.calendar_events
-  add column if not exists category text;
+create index if not exists mahjong_games_session_idx
+  on public.mahjong_games (session_id, created_at);
 
--- Row Level Security を有効化
-alter table public.calendar_events enable row level security;
+-- Row Level Security
+alter table public.mahjong_sessions enable row level security;
+alter table public.mahjong_games    enable row level security;
 
 -- 現状はログイン機能が無いため、anon ロールに全操作を許可します。
--- ※ 認証を追加したら、これらのポリシーを user 単位に絞り込んでください。
-drop policy if exists "anon can read calendar_events"   on public.calendar_events;
-drop policy if exists "anon can insert calendar_events" on public.calendar_events;
-drop policy if exists "anon can update calendar_events" on public.calendar_events;
-drop policy if exists "anon can delete calendar_events" on public.calendar_events;
+drop policy if exists "anon all mahjong_sessions" on public.mahjong_sessions;
+drop policy if exists "anon all mahjong_games"    on public.mahjong_games;
 
-create policy "anon can read calendar_events"
-  on public.calendar_events for select
-  using (true);
-
-create policy "anon can insert calendar_events"
-  on public.calendar_events for insert
-  with check (true);
-
-create policy "anon can update calendar_events"
-  on public.calendar_events for update
+create policy "anon all mahjong_sessions"
+  on public.mahjong_sessions for all
   using (true) with check (true);
 
-create policy "anon can delete calendar_events"
-  on public.calendar_events for delete
-  using (true);
+create policy "anon all mahjong_games"
+  on public.mahjong_games for all
+  using (true) with check (true);

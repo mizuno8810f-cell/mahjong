@@ -3,132 +3,39 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ふたりのカレンダー</title>
-  <link rel="stylesheet" href="style.css?v=8">
+  <title>麻雀スコア</title>
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <div id="app">
     <header class="app-header">
-      <h1 class="app-title">ふたりのカレンダー</h1>
+      <button id="back" class="btn-icon" type="button" aria-label="戻る" hidden>‹</button>
+      <h1 id="title" class="app-title">麻雀スコア</h1>
       <span id="conn" class="conn" title="接続を確認中"></span>
-      <button id="open-settings" class="btn-icon" type="button" aria-label="設定">⚙</button>
     </header>
-
-    <div class="toolbar">
-      <div class="month-label">
-        <span id="year" class="year"></span>
-        <span id="month" class="month"></span>
-      </div>
-      <div class="nav">
-        <button id="today" class="btn-today" type="button">今日</button>
-        <button id="prev" class="btn-nav" type="button" aria-label="前の月">‹</button>
-        <button id="next" class="btn-nav" type="button" aria-label="次の月">›</button>
-      </div>
-    </div>
-
-    <div id="filter-bar" class="filter-bar">
-      <span class="filter-label">表示</span>
-      <button class="fb-btn ob-hayato is-active" type="button" data-owner="hayato">はやと</button>
-      <button class="fb-btn ob-shiori is-active" type="button" data-owner="shiori">しおり</button>
-      <button class="fb-btn ob-both is-active" type="button" data-owner="both">二人</button>
-    </div>
-
-    <div id="weekdays" class="weekdays"></div>
-    <div id="grid" class="grid"></div>
+    <main id="view"></main>
   </div>
 
-  <!-- 下部固定バー：誰の予定か -->
-  <nav id="owner-bar" class="owner-bar">
-    <button class="ob-btn ob-hayato" type="button" data-owner="hayato">はやと</button>
-    <button class="ob-btn ob-shiori" type="button" data-owner="shiori">しおり</button>
-    <button class="ob-btn ob-both" type="button" data-owner="both">二人</button>
+  <!-- 下部タブ -->
+  <nav class="tab-bar">
+    <a class="tab" href="#/" data-tab="games">🀄 対局</a>
+    <a class="tab" href="#/calc" data-tab="calc">🧮 点数計算</a>
   </nav>
 
-  <!-- 予定登録の小画面 -->
-  <div id="add-sheet" class="sheet" hidden>
-    <div class="sheet-backdrop" data-add-close></div>
-    <div class="sheet-panel">
-      <div class="sheet-head">
-        <h2>予定を登録</h2>
-        <button class="btn-icon" type="button" data-add-close aria-label="閉じる">✕</button>
-      </div>
-      <form id="quick-form" class="add-form">
-        <div class="owner-toggle">
-          <button type="button" class="own-btn ob-hayato" data-owner="hayato">はやと</button>
-          <button type="button" class="own-btn ob-shiori" data-owner="shiori">しおり</button>
-          <button type="button" class="own-btn ob-both" data-owner="both">二人</button>
-        </div>
-        <div class="cat-toggle">
-          <button type="button" class="cat-btn" data-cat="play">遊び</button>
-          <button type="button" class="cat-btn" data-cat="work">仕事</button>
-        </div>
-        <input id="q-date" class="ev-input" type="date">
-        <input id="q-title" class="ev-input" type="text" placeholder="予定名（任意・空なら種類名）">
-        <div class="add-row">
-          <input id="q-time" class="ev-input ev-time" type="time">
-          <span class="add-hint">時刻なし＝終日</span>
-          <button type="submit" class="btn-add">追加</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 日別シート（予定の確認・追加） -->
-  <div id="day-sheet" class="sheet" hidden>
+  <!-- 下から出る小画面（入力フォーム用） -->
+  <div id="sheet" class="sheet" hidden>
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-panel">
       <div class="sheet-head">
-        <h2 id="day-title"></h2>
+        <h2 id="sheet-title"></h2>
         <button class="btn-icon" type="button" data-close aria-label="閉じる">✕</button>
       </div>
-
-      <ul id="day-list" class="day-list"></ul>
-
-      <form id="add-form" class="add-form">
-        <div class="owner-toggle">
-          <button type="button" class="own-btn ob-hayato" data-owner="hayato">はやと</button>
-          <button type="button" class="own-btn ob-shiori" data-owner="shiori">しおり</button>
-          <button type="button" class="own-btn ob-both" data-owner="both">二人</button>
-        </div>
-        <div class="cat-toggle">
-          <button type="button" class="cat-btn" data-cat="play">遊び</button>
-          <button type="button" class="cat-btn" data-cat="work">仕事</button>
-        </div>
-        <input id="ev-title" class="ev-input" type="text" placeholder="予定名（任意・空なら種類名）">
-        <div class="add-row">
-          <input id="ev-time" class="ev-input ev-time" type="time">
-          <span class="add-hint">時刻なし＝終日</span>
-          <button type="submit" class="btn-add">追加</button>
-        </div>
-      </form>
+      <div id="sheet-body"></div>
     </div>
   </div>
 
-  <!-- 設定画面 -->
-  <div id="settings" class="settings" hidden>
-    <div class="settings-panel">
-      <div class="settings-head">
-        <button id="close-settings" class="btn-icon" type="button" aria-label="閉じる">✕</button>
-        <h2>設定</h2>
-      </div>
+  <div id="toast" class="toast" hidden></div>
 
-      <section class="settings-section">
-        <h3>月の移動</h3>
-        <p class="settings-desc">カレンダーをスワイプして月を切り替える向きを選べます。</p>
-        <label class="opt">
-          <input type="radio" name="swipeAxis" value="horizontal">
-          <span class="opt-label">左右スワイプで月を移動</span>
-          <span class="opt-check"></span>
-        </label>
-        <label class="opt">
-          <input type="radio" name="swipeAxis" value="vertical">
-          <span class="opt-label">上下スワイプで月を移動</span>
-          <span class="opt-check"></span>
-        </label>
-      </section>
-    </div>
-  </div>
-
-  <script type="module" src="app.js?v=8"></script>
+  <script type="module" src="app.js?v=9"></script>
 </body>
 </html>
