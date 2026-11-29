@@ -340,6 +340,15 @@ let focusT=0;
 const toEnd=el=>{try{const n=el.value.length;el.setSelectionRange(n,n)}catch(e){}};
 document.addEventListener('focusin',e=>{const el=e.target;if(el.tagName!=='INPUT'||el.type==='checkbox')return;focusT=Date.now();setTimeout(()=>toEnd(el),0)});
 document.addEventListener('pointerup',e=>{const el=e.target;if(el.tagName==='INPUT'&&el.type!=='checkbox'&&Date.now()-focusT<500)setTimeout(()=>toEnd(el),0)});
+// ±ボタンを押しても入力中の欄からフォーカスを外さない（キーボードを閉じない）
+let lastIn=null,blurT=0;
+document.addEventListener('focusout',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='checkbox'){lastIn=e.target;blurT=Date.now()}});
+['pointerdown','mousedown','touchend'].forEach(t=>document.addEventListener(t,e=>{
+  const s=e.target.closest&&e.target.closest('.sign,.gsg');const a=document.activeElement;
+  if(!s||!a||a.tagName!=='INPUT'||a.type==='checkbox')return;
+  if(t==='touchend'){e.preventDefault();s.click()}else e.preventDefault()},{passive:false}));
+document.addEventListener('click',e=>{if(!e.target.closest('.sign,.gsg'))return;
+  setTimeout(()=>{const a=document.activeElement;if(lastIn&&document.contains(lastIn)&&Date.now()-blurT<800&&(!a||a.tagName!=='INPUT'))lastIn.focus()},0)});
 function fb(t){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();$('#cmsg').textContent=ok?'コピーしました':'コピーできませんでした。表を長押しで選択してください'}
 all();
 }
