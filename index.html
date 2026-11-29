@@ -1,41 +1,276 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>麻雀スコア</title>
-  <link rel="stylesheet" href="style.css?v=9">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>麻雀精算</title>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;
+--bg:light-dark(#f4f5f7,#141416);--card:light-dark(#fff,#212125);--ink:light-dark(#2a2a2e,#efeff2);
+--mute:light-dark(#8a8a93,#9a9aa3);--line:light-dark(#ececf0,#33333a);--acc:#f5a800;--accT:#b97f00;--acc2:#fff5d6;--accInk:#fff;
+--red:light-dark(#e5484d,#ff7177);--pos:#4fbf85;--blue:light-dark(#2f80ed,#6aa8ff);--chip:light-dark(#f2f3f6,#2c2c31)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c",system-ui,-apple-system,"Hiragino Sans",sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+header{background:var(--acc);color:#fff;padding:16px max(4vw,16px)}
+header .in{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{margin:0;font-size:22px;line-height:1.2;font-weight:800}
+header .btn{background:transparent;color:#fff;border:1.5px solid #ffffffb3}
+.wrap{max-width:1180px;margin:auto;padding:14px max(4vw,12px) 60px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){.wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:16px}}
+.col{display:grid;gap:14px}
+.card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 1px 2px #0000000d,0 4px 14px #0000000a}
+.card h2{margin:0 0 10px;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2::before{content:"";width:6px;height:18px;border-radius:3px;background:var(--acc)}
+.card h2 small{font-weight:500;font-size:12px;color:var(--mute)}
+.n{display:none}
+.row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center;margin:6px 0}
+input[type=text],input:not([type]),select{width:100%;height:44px;border:0;border-radius:12px;background:var(--chip);padding:0 12px;font-size:16px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.btn{height:44px;min-width:44px;padding:0 16px;border-radius:999px;border:0;background:var(--chip);cursor:pointer;font-weight:700;white-space:nowrap}
+.btn.sm{height:36px;min-width:36px;padding:0 12px;font-size:14px}
+.btn.on{background:var(--acc);color:var(--accInk)}
+.btn:disabled{opacity:.4}
+.count{display:flex;align-items:center;gap:10px;margin-left:auto}
+.count .btn{background:var(--acc2);color:var(--accT);font-size:20px;padding:0}
+.count b{min-width:3em;text-align:center;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rate-c{display:flex;align-items:center;gap:6px;flex:1 1 150px}
+.rate-c input{max-width:110px;text-align:right}
+.hint{color:var(--mute);font-size:13px;margin:6px 0 0}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,96px) minmax(0,96px);gap:8px;align-items:center;margin:8px 0}
+.nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sign{height:44px;border-radius:999px;border:0;font-size:20px;font-weight:800;cursor:pointer;color:#fff}
+.sign.p{background:var(--pos)}.sign.m{background:var(--red)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.yen{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.yen.p{color:var(--pos)}.yen.m{color:var(--red)}
+.sum{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);margin-top:10px;padding-top:10px;font-size:14px}
+.warn{color:var(--red);font-weight:700}.ok{color:var(--pos);font-weight:700}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,100px) auto minmax(0,84px);gap:8px;align-items:center;margin:8px 0}
+.frow.w{grid-template-columns:minmax(0,1fr) minmax(0,92px) auto 96px minmax(0,80px)}
+.wl{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute);white-space:nowrap}.wl input{color:var(--ink);width:64px;flex:none}
+.lbl{font-size:12px;color:var(--mute);display:grid;grid-template-columns:inherit;gap:8px}
+.tog{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:15px;margin-top:10px}
+.tog input{width:20px;height:20px;accent-color:var(--acc)}
+.bulk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin-bottom:6px}.bulk span{grid-column:1/-1}.bulk select{color:var(--ink)}
+.xp{border-top:1px solid var(--line);padding:10px 0}.xph{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.xt{font-size:13px;color:var(--mute);white-space:nowrap}
+.xi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,90px) minmax(0,1fr) 36px;gap:6px;align-items:center;margin:6px 0}.xi select{font-size:14px}
+.add{background:transparent;color:var(--accT);padding:0 4px}
+.xrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,120px);gap:8px;align-items:center;margin:8px 0}
+.res h2{font-size:17px}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr) auto;align-items:center;gap:6px;padding:14px 16px;margin:8px 0;border-radius:14px;background:var(--acc2)}
+.tr .who{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr .ar{color:var(--accT);text-align:center;font-weight:800}
+.tr .amt{font-size:22px;font-weight:800;color:var(--accT);font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{color:var(--mute);padding:18px;text-align:center;font-size:14px;background:var(--chip);border-radius:14px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{font-weight:500;color:var(--mute);font-size:12px}
+td.t{font-weight:800}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#copy{background:var(--acc);color:#fff}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.note.warn{color:var(--red)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}
+.srow{grid-template-columns:minmax(0,1fr) 44px minmax(0,80px) minmax(0,84px)}
+.xi{grid-template-columns:minmax(0,1fr) minmax(0,96px)}.xi select{grid-column:1/2}
+.tr{grid-template-columns:auto 20px minmax(0,1fr)}.tr .amt{grid-column:1/-1;text-align:right}
+.frow,.frow.w{grid-template-columns:minmax(0,1fr) minmax(0,88px) auto}.frow .bd{grid-column:1/-1;text-align:right;font-size:13px}.frow.w .wt{grid-column:1/3;justify-self:end}.frow.w .bd{grid-column:3/4}.lbl{display:none}}
+</style>
 </head>
 <body>
-  <div id="app">
-    <header class="app-header">
-      <button id="back" class="btn-icon" type="button" aria-label="戻る" hidden>‹</button>
-      <h1 id="title" class="app-title">麻雀スコア</h1>
-      <span id="conn" class="conn" title="接続を確認中"></span>
-    </header>
-    <main id="view"></main>
-  </div>
-
-  <!-- 下部タブ -->
-  <nav class="tab-bar">
-    <a class="tab" href="#/" data-tab="games">🀄 対局</a>
-    <a class="tab" href="#/calc" data-tab="calc">🧮 点数計算</a>
-  </nav>
-
-  <!-- 下から出る小画面（入力フォーム用） -->
-  <div id="sheet" class="sheet" hidden>
-    <div class="sheet-backdrop" data-close></div>
-    <div class="sheet-panel">
-      <div class="sheet-head">
-        <h2 id="sheet-title"></h2>
-        <button class="btn-icon" type="button" data-close aria-label="閉じる">✕</button>
-      </div>
-      <div id="sheet-body"></div>
+<header><div class="in"><h1>麻雀精算</h1><button class="btn sm" id="reset2">リセット</button></div></header>
+<main class="wrap">
+<div class="col">
+  <section class="card">
+    <h2><span class="n">1</span>メンバー<span class="count"><button class="btn" id="minus" aria-label="人数を減らす">−</button><b id="cnt">4人</b><button class="btn" id="plus" aria-label="人数を増やす">＋</button></span></h2>
+    <div id="members"></div>
+  </section>
+  <section class="card">
+    <h2><span class="n">2</span>レート</h2>
+    <div class="chips">
+      <button class="btn" data-rate="3">点3</button>
+      <button class="btn" data-rate="5">点5</button>
+      <div class="rate-c"><button class="btn" data-rate="c">任意</button><input id="custom" inputmode="decimal" aria-label="レート（1,000点あたりの円）"><span>円</span></div>
     </div>
-  </div>
+    <p class="hint" id="ratehint"></p>
+  </section>
+  <section class="card">
+    <h2><span class="n">3</span>最終スコア<small>1日の合計スコア（例 +45.3）</small></h2>
+    <div id="scores"></div>
+    <div class="sum" id="ssum"></div>
+  </section>
+  <section class="card">
+    <h2><span class="n">4</span>場代</h2>
+    <div class="row" style="grid-template-columns:auto minmax(0,1fr) auto"><span>合計</span><input id="fee" class="num" inputmode="numeric" placeholder="0"><span>円</span></div>
+    <div class="lbl" id="flbl"></div>
+    <div id="fees"></div>
+    <div class="sum" id="fsum"></div>
+    <label class="tog"><input type="checkbox" id="wOn">負担割合を調整する（途中参加など）</label>
+    <p class="hint" id="whint" hidden>全員「1」で均等割りです。数字の比率で場代を分けます。例：途中参加で半分だけ払う人は「0.5」、払わない人は「0」。</p>
+  </section>
+  <section class="card">
+    <h2><span class="n">5</span>個別費用<small>任意：フリードリンク・昼飯代など</small></h2>
+    <label class="tog" style="margin-top:0"><input type="checkbox" id="exOn">個別費用を入力する</label>
+    <div id="extras"></div>
+  </section>
+</div>
+<section class="card res" id="result">
+  <h2>精算結果</h2>
+  <div class="chips" style="font-size:14px">端数<button class="btn sm" data-unit="1">1円</button><button class="btn sm" data-unit="10">10円</button><button class="btn sm" data-unit="100">100円</button></div>
+  <div id="transfers"></div>
+  <div id="rwarn"></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>名前</th><th>麻雀</th><th>場代</th><th>個別</th><th>立替</th><th>差引</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  <div class="acts"><button class="btn" id="copy">結果をコピー</button><button class="btn" id="reset">リセット</button></div>
+  <p class="note" id="cmsg"></p>
+</section>
+</main>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const KEY='mj-seisan-v1';
+let seq=0;
+const nid=()=>'i'+Date.now().toString(36)+(seq++);
+const mkP=()=>({id:nid(),name:'',sign:1,score:'',paid:'',weight:'1'});
+const fresh=()=>({players:[mkP(),mkP(),mkP(),mkP()],rateMode:'3',custom:'',fee:'',weightOn:false,exOn:false,exPayer:'fee',unit:1});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.players))S=fresh();
+const newItem=()=>({id:nid(),label:'',amount:'',payer:S.exPayer||'fee'});
+const item=el=>{const p=S.players[idx(el.dataset.id)];return p&&(p.items||[]).find(it=>it.id===el.dataset.i)};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const x=parseFloat(String(v??'').replace(/[,，\s]/g,''));return isFinite(x)?x:0};
+const nm=(p,i)=>p.name.trim()||('プレイヤー'+(i+1));
+const yen=v=>'¥'+Math.round(Math.abs(v)).toLocaleString('ja-JP');
+const syen=v=>(Math.round(v)>0?'+':Math.round(v)<0?'−':'±')+yen(v);
+const idx=id=>S.players.findIndex(p=>p.id===id);
+const rate=()=>S.rateMode==='3'?30:S.rateMode==='5'?50:num(S.custom);
 
-  <div id="toast" class="toast" hidden></div>
+function rMembers(){
+  $('#cnt').textContent=S.players.length+'人';
+  $('#minus').disabled=S.players.length<=2;$('#plus').disabled=S.players.length>=8;
+  $('#members').innerHTML=S.players.map((p,i)=>`<div class="row"><input data-k="name" data-id="${p.id}" value="${esc(p.name)}" placeholder="プレイヤー${i+1}" aria-label="${i+1}人目の名前"></div>`).join('');
+}
+function rRate(){
+  document.querySelectorAll('[data-rate]').forEach(b=>b.classList.toggle('on',b.dataset.rate===S.rateMode));
+  $('#custom').value=S.rateMode==='c'?S.custom:String(rate());
+  const r=rate();
+  $('#ratehint').textContent=`1,000点あたり ${r.toLocaleString('ja-JP')}円 ／ スコア ＋10 なら ${syen(10*r)}`;
+}
+function rScores(){
+  $('#scores').innerHTML=S.players.map((p,i)=>`<div class="srow"><span class="nm">${esc(nm(p,i))}</span><button class="sign ${p.sign>0?'p':'m'}" data-act="sign" data-id="${p.id}" aria-label="符号を切り替え">${p.sign>0?'＋':'−'}</button><input class="num" data-k="score" data-id="${p.id}" value="${esc(p.score)}" inputmode="decimal" placeholder="0" aria-label="${esc(nm(p,i))}のスコア"><span class="yen" id="y-${p.id}"></span></div>`).join('');
+}
+function rFees(){
+  const w=S.weightOn;
+  $('#wOn').checked=w;$('#whint').hidden=!w;
+  $('#flbl').className='lbl frow'+(w?' w':'');
+  $('#flbl').innerHTML=`<span>名前</span><span>立替額</span><span></span>${w?'<span></span>':''}<span style="text-align:right">負担</span>`;
+  $('#fees').innerHTML=S.players.map((p,i)=>`<div class="frow${w?' w':''}"><span class="nm">${esc(nm(p,i))}</span><input class="num" data-k="paid" data-id="${p.id}" value="${esc(p.paid)}" inputmode="numeric" placeholder="立替 0" aria-label="${esc(nm(p,i))}の立替額"><button class="btn sm" data-act="full" data-id="${p.id}">全額</button>${w?`<label class="wt wl"><span>割合</span><input class="num" data-k="weight" data-id="${p.id}" value="${esc(p.weight)}" inputmode="decimal" aria-label="${esc(nm(p,i))}の負担割合"></label>`:''}<span class="yen bd" id="b-${p.id}"></span></div>`).join('');
+}
+const payerOpts=sel=>[['fee','場代を立て替えた人と同じ'],...S.players.map((p,i)=>[p.id,nm(p,i)+' が立替']),['self','各自で支払済み']].map(([v,t])=>`<option value="${esc(v)}"${sel===v?' selected':''}>${esc(t)}</option>`).join('');
+function rExtras(){
+  $('#exOn').checked=!!S.exOn;
+  if(!S.exOn){$('#extras').innerHTML='';return}
+  S.players.forEach(p=>{if(!Array.isArray(p.items)){p.items=num(p.extra)?[{id:nid(),label:'',amount:p.extra,payer:S.exPayer||'fee'}]:[]}});
+  $('#extras').innerHTML=`<div class="bulk"><span>立て替えた人を一括変更</span><select id="exPayer" aria-label="全明細の立替者を一括変更"><option value="" selected>選択…</option>${payerOpts('')}</select><button class="btn sm on" data-act="bulk">一括変更</button></div>`+
+  S.players.map((p,i)=>`<div class="xp"><div class="xph"><span class="nm">${esc(nm(p,i))}</span><span class="xt" id="xt-${p.id}"></span></div>`+
+    p.items.map(it=>`<div class="xi"><input data-k="ilabel" data-id="${p.id}" data-i="${it.id}" value="${esc(it.label)}" placeholder="内容（例: ドリンク）" aria-label="内容"><input class="num" data-k="iamt" data-id="${p.id}" data-i="${it.id}" value="${esc(it.amount)}" inputmode="numeric" placeholder="金額" aria-label="金額"><select data-k="ipayer" data-id="${p.id}" data-i="${it.id}" aria-label="立て替えた人">${payerOpts(it.payer||'fee')}</select><button class="btn sm" data-act="deli" data-id="${p.id}" data-i="${it.id}" aria-label="明細を削除">×</button></div>`).join('')+
+    `<button class="btn sm add" data-act="addi" data-id="${p.id}">＋ 明細を追加</button></div>`).join('')+
+  `<div class="sum"><span>個別費用 合計</span><b id="xsum"></b></div>`;
+}
+function rUnit(){document.querySelectorAll('[data-unit]').forEach(b=>b.classList.toggle('on',+b.dataset.unit===S.unit))}
+function all(){rMembers();rRate();rScores();rFees();rExtras();rUnit();calc()}
 
-  <script type="module" src="app.js?v=9"></script>
+function calc(){
+  const ps=S.players,n=ps.length,r=rate(),z=()=>Array(n).fill(0);
+  const mj=ps.map(p=>p.sign*num(p.score)*r);
+  const fee=num(S.fee);
+  const ws=ps.map(p=>S.weightOn?Math.max(0,num(p.weight)):1),wsum=ws.reduce((a,b)=>a+b,0);
+  const fb=ws.map(w=>wsum?fee*w/wsum:0);
+  const paid=ps.map(p=>num(p.paid));
+  const xb=z(),xp=z(),warns=[];
+  if(S.exOn){
+    const pt=paid.reduce((a,b)=>a+b,0);let X=0,noFee=false;
+    ps.forEach((p,i)=>{let sub=0;(p.items||[]).forEach(it=>{const a=num(it.amount);if(!a)return;sub+=a;const pv=it.payer||'fee';
+      if(pv==='self')return;
+      if(pv==='fee'){if(pt>0){xb[i]+=a;paid.forEach((v,j)=>xp[j]+=a*v/pt)}else noFee=true;return}
+      const pi=idx(pv);if(pi>=0){xb[i]+=a;xp[pi]+=a}});
+      X+=sub;const e=document.getElementById('xt-'+p.id);if(e)e.textContent=sub?'小計 '+yen(sub):''});
+    const h=$('#xsum');if(h)h.textContent=yen(X);
+    if(noFee)warns.push('「場代を立て替えた人と同じ」の明細がありますが、場代の立替額が未入力です');
+  }
+  ps.forEach((p,i)=>{const e=document.getElementById('y-'+p.id);if(e){e.textContent=syen(mj[i]);e.className='yen '+(mj[i]>0.5?'p':mj[i]<-0.5?'m':'')}
+    const b=document.getElementById('b-'+p.id);if(b)b.textContent=fee?'負担 '+yen(fb[i]):''});
+  const ss=ps.reduce((a,p)=>a+p.sign*num(p.score),0),sOk=Math.abs(ss)<0.05;
+  $('#ssum').innerHTML=`<span>スコア合計 <b class="${sOk?'ok':'warn'}">${ss>0?'+':''}${(Math.round(ss*10)/10).toLocaleString('ja-JP')}${sOk?' ✓':''}</b></span>${sOk?'':'<button class="btn sm" data-act="fill">最後の人で0に合わせる</button>'}`;
+  if(!sOk)warns.push('スコア合計が0になっていません');
+  const ps2=paid.reduce((a,b)=>a+b,0),fOk=Math.abs(ps2-fee)<0.5;
+  $('#fsum').innerHTML=fee||ps2?`<span>立替合計 ${yen(ps2)} / 場代 ${yen(fee)}</span><b class="${fOk?'ok':'warn'}">${fOk?'一致 ✓':(ps2<fee?'あと '+yen(fee-ps2):yen(ps2-fee)+' 多い')}</b>`:'';
+  if(!fOk)warns.push('場代の立替額の合計が場代と一致していません');
+  if(S.weightOn&&!wsum&&fee)warns.push('負担割合がすべて0です');
+  const net=ps.map((p,i)=>mj[i]+paid[i]-fb[i]+xp[i]-xb[i]);
+  // 送金（最少回数に近い貪欲法）
+  // 各人の差引を端数単位に丸める（最大剰余法で合計を保つ）→ 整数で送金を組む
+  const u=S.unit,fl=net.map(v=>Math.floor(v/u+1e-9)*u);
+  let rem=Math.round((net.reduce((a,b)=>a+b,0)-fl.reduce((a,b)=>a+b,0))/u);
+  const rn=fl.slice();
+  net.map((v,i)=>[i,v-fl[i]]).sort((a,b)=>b[1]-a[1]).forEach(([i])=>{if(rem>0){rn[i]+=u;rem--}});
+  const cr=[],db=[];rn.forEach((v,i)=>{v=Math.round(v);if(v>0)cr.push([i,v]);else if(v<0)db.push([i,-v])});
+  cr.sort((a,b)=>b[1]-a[1]);db.sort((a,b)=>b[1]-a[1]);
+  const T=[];let a=0,b=0;
+  while(a<db.length&&b<cr.length){const m=Math.min(db[a][1],cr[b][1]);T.push([db[a][0],cr[b][0],m]);db[a][1]-=m;cr[b][1]-=m;if(!db[a][1])a++;if(!cr[b][1])b++}
+  $('#transfers').innerHTML=T.length?T.map(([f,t,m])=>`<div class="tr"><span class="who">${esc(nm(ps[f],f))}</span><span class="ar">→</span><span class="who">${esc(nm(ps[t],t))}</span><span class="amt">${yen(m)}</span></div>`).join(''):'<div class="empty">スコアや場代を入れると、ここに「誰が誰にいくら」が出ます</div>';
+  $('#rwarn').innerHTML=warns.map(w=>`<p class="note warn">⚠ ${w}</p>`).join('');
+  const f=v=>Math.abs(v)<0.5?'':(v>0?'+':'−')+Math.round(Math.abs(v)).toLocaleString('ja-JP');
+  $('#tbody').innerHTML=ps.map((p,i)=>`<tr><td>${esc(nm(p,i))}</td><td>${f(mj[i])}</td><td>${f(-fb[i])}</td><td>${f(-xb[i])}</td><td>${f(paid[i]+xp[i])}</td><td class="t">${f(rn[i])||'0'}</td></tr>`).join('');
+  calc.text=['【麻雀精算】レート '+r+'円/千点',...ps.map((p,i)=>`${nm(p,i)}：麻雀 ${syen(mj[i])} ／ 差引 ${syen(rn[i])}`),'― 支払い ―',...(T.length?T.map(([f,t,m])=>`${nm(ps[f],f)} → ${nm(ps[t],t)}：${yen(m)}`):['なし'])].join('\n');
+  save();
+}
+
+document.addEventListener('input',e=>{
+  const el=e.target,k=el.dataset.k;
+  if(el.id==='custom'){S.custom=el.value;S.rateMode='c';rRate();return calc()}
+  if(el.id==='fee'){S.fee=el.value;return calc()}
+  if(el.id==='wOn'){S.weightOn=el.checked;rFees();return calc()}
+  if(el.id==='exOn'){S.exOn=el.checked;rExtras();if(S.exOn){S.players.forEach(p=>{if(!p.items.length)p.items.push(newItem())});rExtras()}return calc()}
+  if(!k||k==='ipayer')return;
+  if(el.dataset.i){const it=item(el);if(it){it[k==='ilabel'?'label':'amount']=el.value;calc()}return}
+  if(el.dataset.id&&!el.dataset.x){
+    const p=S.players[idx(el.dataset.id)];if(!p)return;
+    if(k==='score'&&/^[-−ー]/.test(el.value)){p.sign=-1;el.value=el.value.replace(/^[-−ー]/,'');const s=el.previousElementSibling;s.className='sign m';s.textContent='−'}
+    p[k]=el.value;
+    if(k==='name'){rScores();rFees();rExtras()}
+    return calc();
+  }
+});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.k==='ipayer'){const it=item(t);if(it){it.payer=t.value;calc()}}});
+let resetArm=0;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rate){if(b.dataset.rate==='c'&&!S.custom)S.custom=String(rate());S.rateMode=b.dataset.rate;rRate();if(S.rateMode==='c')$('#custom').focus();return calc()}
+  if(b.dataset.unit){S.unit=+b.dataset.unit;rUnit();return calc()}
+  if(b.id==='plus'&&S.players.length<8){S.players.push(mkP());return all()}
+  if(b.id==='minus'&&S.players.length>2){const g=S.players.pop();if(S.exPayer===g.id)S.exPayer='fee';S.players.forEach(p=>(p.items||[]).forEach(it=>{if(it.payer===g.id)it.payer='fee'}));return all()}
+  if(b.id==='copy'){const t=calc.text;const done=()=>{$('#cmsg').textContent='コピーしました'};
+    try{navigator.clipboard.writeText(t).then(done,()=>fb(t))}catch(err){fb(t)}return}
+  if(b.id==='reset'||b.id==='reset2'){if(resetArm){S=fresh();resetArm=0;b.textContent='リセット';$('#cmsg').textContent='';return all()}resetArm=1;b.textContent='もう一度押すとリセット';setTimeout(()=>{resetArm=0;b.textContent='リセット'},3000);return}
+  const act=b.dataset.act;if(!act)return;
+  if(act==='sign'){const p=S.players[idx(b.dataset.id)];p.sign*=-1;b.className='sign '+(p.sign>0?'p':'m');b.textContent=p.sign>0?'＋':'−';return calc()}
+  if(act==='bulk'){const v=$('#exPayer').value;if(!v)return;S.exPayer=v;S.players.forEach(p=>(p.items||[]).forEach(it=>it.payer=v));rExtras();return calc()}
+  if(act==='addi'){S.players[idx(b.dataset.id)].items.push(newItem());rExtras();return calc()}
+  if(act==='deli'){const p=S.players[idx(b.dataset.id)];p.items=p.items.filter(it=>it.id!==b.dataset.i);rExtras();return calc()}
+  if(act==='full'){S.players.forEach(p=>p.paid=p.id===b.dataset.id?String(num(S.fee)||''):'');rFees();return calc()}
+  if(act==='fill'){const ps=S.players,l=ps[ps.length-1];const rest=ps.slice(0,-1).reduce((a,p)=>a+p.sign*num(p.score),0);const v=Math.round(-rest*10)/10;l.sign=v<0?-1:1;l.score=String(Math.abs(v));rScores();return calc()}
+});
+function fb(t){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();$('#cmsg').textContent=ok?'コピーしました':'コピーできませんでした。表を長押しで選択してください'}
+all();
+}
+</script>
 </body>
 </html>
