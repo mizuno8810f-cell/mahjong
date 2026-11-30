@@ -1046,3 +1046,19 @@ main[hidden] {
 #rec b.m {
   color: var(--red);
 }
+
+/* ホーム画面に追加の手順 */
+.a2steps {
+  margin: 4px 0 0;
+  padding-left: 1.4em;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.a2steps li {
+  margin: 6px 0;
+}
+.a2steps small {
+  display: block;
+  color: var(--mute);
+  font-size: 13px;
+}

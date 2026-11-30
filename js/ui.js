@@ -119,31 +119,67 @@ window.addEventListener("appinstalled", () => {
 const UA = navigator.userAgent;
 const isIOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
 const isMobile = isIOS || /Android/.test(UA);
-function a2hsSteps() {
-  const ua = UA,
-    ios = isIOS;
-  if (ios && !/CriOS|FxiOS|EdgiOS/.test(ua))
-    return "1. 画面右下の「…」ボタンを押す\n2. 「共有」を押す\n3. メニューを下にスクロールして「ホーム画面に追加」を押す\n4. 「Webアプリとして開く」をオンにして、右上の「追加」を押す\n\n※ 画面の下に共有ボタン（四角から↑が出ているマーク）が出ている場合は、それを押して3.へ\n※「ホーム画面に追加」が見つからないときは、メニューの一番下の「アクションを編集」から追加できます";
-  if (ios)
-    return "1. アドレスバーの横にある共有ボタン（四角から↑が出ているマーク）を押す\n2. 「ホーム画面に追加」を押す\n3. 右上の「追加」を押す\n\n※ うまくいかないときは Safari で開いてから追加してください";
-  return "1. 右上の「︙」（メニュー）を押す\n2. 「ホーム画面に追加」または「アプリをインストール」を押す\n3. 「追加」または「インストール」を押す";
+// 端末ごとの手順（ダイアログ上部のタブで切り替える。開いたときは使っている端末のタブ）
+const A2HS = [
+  {
+    k: "safari",
+    t: "iPhone（Safari）",
+    steps: [
+      "アドレスバーの左にある「≡」（横線3本）のボタンを押す",
+      "「共有」を押す<small>（四角から↑が出ているマーク）</small>",
+      "メニューを下にスクロールして「ホーム画面に追加」を押す",
+      "「Webアプリとして開く」をオンにして、右上の「追加」を押す",
+    ],
+  },
+  {
+    k: "ichrome",
+    t: "iPhone（Chrome）",
+    steps: [
+      "アドレスバーの右にある共有ボタンを押す<small>（四角から↑が出ているマーク）</small>",
+      "「ホーム画面に追加」を押す",
+      "右上の「追加」を押す",
+    ],
+  },
+  {
+    k: "android",
+    t: "Android",
+    steps: [
+      "右上の「︙」（メニュー）を押す",
+      "「ホーム画面に追加」または「アプリをインストール」を押す",
+      "「追加」または「インストール」を押す",
+    ],
+  },
+];
+let a2Tab = isIOS ? (/CriOS|FxiOS|EdgiOS/.test(UA) ? "ichrome" : "safari") : "android";
+function rA2hs() {
+  const cur = A2HS.find((x) => x.k === a2Tab);
+  $("#a2b").innerHTML = `<h2>ホーム画面に追加する方法<button class="btn sm" data-a2="close">閉じる</button></h2>
+  <div class="chips tbar">${A2HS.map((x) => `<button class="btn sm${x.k === a2Tab ? " on" : ""}" data-a2="tab" data-v="${x.k}">${x.t}</button>`).join("")}</div>
+  <ol class="a2steps">${cur.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
+  ${cur.k === "android" && installPrompt ? '<div class="tbtns"><button class="btn pri" data-a2="install">今すぐホーム画面に追加</button></div>' : ""}`;
 }
 function openA2hs() {
-  const note = "\n\nホーム画面のアイコンから開くと、最初の画面から始まります（前回の卓が24時間以内なら「続きから開く」が出ます）。";
-  if (installPrompt)
-    return ask("このアプリをホーム画面に追加します。" + note, {
-      title: "ホーム画面に追加",
-      ok: "追加する",
-      onOk: async () => {
-        installPrompt.prompt();
-        try {
-          await installPrompt.userChoice;
-        } catch (e) {}
-        installPrompt = null;
-      },
-    });
-  ask(a2hsSteps() + note, { title: "ホーム画面に追加する方法", ok: "閉じる", alert: true });
+  rA2hs();
+  $("#a2m").hidden = false;
 }
+$("#a2m").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-a2]");
+  if (!b) return;
+  const a = b.dataset.a2;
+  if (a === "close") $("#a2m").hidden = true;
+  if (a === "tab") {
+    a2Tab = b.dataset.v;
+    rA2hs();
+  }
+  if (a === "install" && installPrompt) {
+    installPrompt.prompt();
+    try {
+      await installPrompt.userChoice;
+    } catch (x) {}
+    installPrompt = null;
+    $("#a2m").hidden = true;
+  }
+});
 // 最初の画面のカードと、画面上部のボタン（どの画面からでも押せる）
 $("#a2hs").hidden = $("#a2hsTop").hidden = !isMobile || isStandalone();
 $("#a2hsbtn").addEventListener("click", openA2hs);
