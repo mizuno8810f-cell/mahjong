@@ -71,7 +71,7 @@ function rExtras() {
           p.items
             .map(
               (it) =>
-                `<div class="xi"><input data-k="ilabel" data-id="${p.id}" data-i="${it.id}" value="${esc(it.label)}" placeholder="内容（例: ドリンク）" aria-label="内容"><input class="num" data-k="iamt" data-id="${p.id}" data-i="${it.id}" value="${esc(it.amount)}" inputmode="none" data-calc="1" placeholder="金額" aria-label="金額"><select data-k="ipayer" data-id="${p.id}" data-i="${it.id}" aria-label="立て替えた人">${payerOpts(it.payer || "fee")}</select><button class="btn sm" data-act="deli" data-id="${p.id}" data-i="${it.id}" aria-label="明細を削除">×</button></div>`,
+                `<div class="xi"><input data-k="ilabel" data-id="${p.id}" data-i="${it.id}" value="${esc(it.label)}" placeholder="内容（例: ドリンク）" aria-label="内容"><input class="num" data-k="iamt" data-id="${p.id}" data-i="${it.id}" value="${esc(it.amount)}" inputmode="none" data-calc="1" placeholder="金額" aria-label="${esc(nm(p, i))}の個別費用の金額"><select data-k="ipayer" data-id="${p.id}" data-i="${it.id}" aria-label="立て替えた人">${payerOpts(it.payer || "fee")}</select><button class="btn sm" data-act="deli" data-id="${p.id}" data-i="${it.id}" aria-label="明細を削除">×</button></div>`,
             )
             .join("") +
           `<button class="btn sm add" data-act="addi" data-id="${p.id}">＋ 明細を追加</button></div>`,

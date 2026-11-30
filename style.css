@@ -1350,3 +1350,34 @@ body.padopen {
   color: var(--red);
   font-weight: 700;
 }
+
+/* 電卓の上部の精算結果の表（小さめ） */
+#cpprev .restab {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+#cpprev .restab th {
+  font-size: 10px;
+  padding: 2px 4px;
+}
+#cpprev .restab td {
+  padding: 3px 4px;
+}
+#cpprev .restab tr.top td {
+  background: #ffe7a6;
+}
+.pvok {
+  color: var(--pos);
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+#cplbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mute);
+  margin: 0 2px 2px;
+}
+#cplbl:empty {
+  display: none;
+}

@@ -6,7 +6,7 @@
 //   data-calc="1"：マイナスにならない欄（場代・立替額・個別費用の金額）
 //   data-calc="signed"：±ボタンのある欄（誰が誰に払うかの金額）。結果がマイナスなら符号も「−」に
 // ・キー：数字・00・+・−・⌫（1文字消す）・C（全部消す）・=（計算）
-// ・キーを押すたびに計算結果をその場で欄に入れ、精算も計算し直す。電卓の上部に精算の見込みを出す
+// ・キーを押すたびに計算結果をその場で欄に入れ、精算も計算し直す。電卓の上部に精算結果の表を出す
 //   「入れる」（または電卓の外を押す）でそのまま確定、「キャンセル」で開いたときの値に戻す
 
 let padEl = null, // 計算中の欄
@@ -54,30 +54,18 @@ function padLive() {
   padSet(r);
   return "";
 }
-// 電卓の上部に、精算の見込みを出す（電卓で精算結果の欄が隠れても分かるように）
+// 電卓の上部に、精算結果の表（順位・名前・麻雀の pt・場代などの±円）を小さく出す。表を見ながら打てるように
 function rPrev() {
   const el = $("#cpprev");
   if (!padEl) return (el.innerHTML = "");
-  const ps = S.players,
-    cl = (v) => (v > 0 ? "p" : v < 0 ? "m" : "");
+  const t = document.querySelector("#transfers .restab");
+  let h = `<div class="pvh">精算結果</div>${t ? t.outerHTML : '<div class="pvw">最終スコアを入力すると、ここに結果が出ます</div>'}`;
   if (padSigned()) {
-    const vals = ps.map((p) => payVal(((payState && payState.vals) || {})[p.id])),
-      sum = vals.reduce((a, b) => a + b, 0);
-    let body;
-    if (Math.abs(sum) >= 0.5) body = `<div class="pvw">合計 ${fyen(sum)}：0になるように入れてください</div>`;
-    else {
-      const T = transfersOf(roundNet(vals, 1));
-      body = T.length
-        ? `<div class="pvt">${T.map(([f, t, m]) => `<span>${esc(nm(ps[f], f))} → ${esc(nm(ps[t], t))} <b>${m.toLocaleString("ja-JP")}円</b></span>`).join("")}</div>`
-        : '<div class="pvw">払う人はいません</div>';
-    }
-    el.innerHTML = `<div class="pvh">誰が誰に払うか（見込み）</div>${body}`;
-  } else {
-    const R = settle(S),
-      paidT = R.paid.reduce((a, b) => a + b, 0);
-    el.innerHTML = `<div class="pvh">場代などの精算（見込み）${R.fee ? ` ・ 立替 ${yen(paidT)} ／ 場代 ${yen(R.fee)} ${Math.abs(paidT - R.fee) < 0.5 ? "✓" : "⚠"}` : ""}</div>
-      <div class="pvt">${ps.map((p, i) => `<span>${esc(nm(p, i))} <b class="${cl(R.yenR[i])}">${fyen(R.yenR[i])}</b></span>`).join("")}</div>`;
+    // 誰が誰に払うかの欄：入力の合計が0になっているか
+    const sum = S.players.reduce((a, p) => a + payVal(((payState && payState.vals) || {})[p.id]), 0);
+    h += Math.abs(sum) < 0.5 ? '<div class="pvok">入力の合計 ±0円 ✓</div>' : `<div class="pvw">入力の合計 ${fyen(sum)}：0になるように入れてください</div>`;
   }
+  el.innerHTML = h;
 }
 function rPad(msg) {
   const r = padEval(padExpr);
@@ -94,12 +82,15 @@ function openPad(el) {
   padOrig = { v: el.value, sign: el.dataset.calc === "signed" && s ? s.textContent : null };
   $("#cpad").hidden = false;
   document.body.classList.add("padopen");
+  $("#cplbl").textContent = el.getAttribute("aria-label") || ""; // どの欄を打っているか
   rPad();
   // 電卓で欄が隠れないように
   setTimeout(() => {
-    // 電卓は画面の下半分を使うので、欄を画面の上から2割くらいの位置に動かす
-    const top = el.getBoundingClientRect().top;
-    window.scrollBy({ top: top - window.innerHeight * 0.2, behavior: "smooth" });
+    // 欄が電卓のすぐ上に見えるようにスクロールする（電卓の実際の高さに合わせる）
+    const ph = $("#cpad .cpd").offsetHeight,
+      r = el.getBoundingClientRect(),
+      want = Math.max(8, window.innerHeight - ph - r.height - 12);
+    window.scrollBy({ top: r.top - want, behavior: "smooth" });
   }, 50);
 }
 function closePad() {
