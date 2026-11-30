@@ -233,40 +233,23 @@ function calc() {
       : "";
   if (!fOk) warns.push("場代の立替額の合計が場代と一致していません");
   if (S.weightOn && !R.wsum && fee) warns.push("負担割合がすべて0です");
-  // 精算結果：麻雀は各人の pt（順位つき）、場代などは「誰が誰にいくら」（円）
+  // 精算結果：人ごとに「麻雀の pt」と「場代などの±円」を1つの表で（pt の多い順・順位つき）
   const order = ps.map((p, i) => i).sort((x, y) => R.ptR[y] - R.ptR[x] || x - y);
-  const ptRows = order
+  const showYen = !!(fee || S.exOn || R.yenR.some((v) => v));
+  const cls = (v) => (v > 0 ? "p" : v < 0 ? "m" : "");
+  const rows = order
     .map((i) => {
       const v = R.ptR[i],
-        rk = R.ptR.filter((w) => w > v).length + 1;
-      return `<div class="ptrow${!miss.length && rk === 1 ? " top" : ""}"><span class="rk">${miss.length ? "" : rk}</span><span class="who">${esc(nm(ps[i], i))}</span><b class="${!has(ps[i].score) ? "" : v > 0 ? "p" : v < 0 ? "m" : ""}">${has(ps[i].score) ? fpt(miss.length ? mj[i] : v) : "未入力"}</b></div>`;
+        rk = R.ptR.filter((w) => w > v).length + 1,
+        ok = has(ps[i].score);
+      return `<tr class="${!miss.length && rk === 1 ? "top" : ""}"><td class="rk">${miss.length ? "" : rk}</td><td class="who">${esc(nm(ps[i], i))}</td><td class="${ok ? cls(v) : ""}">${ok ? fpt(miss.length ? mj[i] : v) : "未入力"}</td>${showYen ? `<td class="${cls(R.yenR[i])}">${fyen(R.yenR[i])}</td>` : ""}</tr>`;
     })
     .join("");
-  // 場代など：各人がいくら受け取る／払うか（受け取る人から順に）
-  const yorder = ps.map((p, i) => i).sort((x, y) => R.yenR[y] - R.yenR[x] || x - y);
-  const yenNet = yorder
-    .map(
-      (i) =>
-        `<div class="ynet"><span class="who">${esc(nm(ps[i], i))}</span><b class="${R.yenR[i] > 0 ? "p" : R.yenR[i] < 0 ? "m" : ""}">${fyen(R.yenR[i])}</b></div>`,
-    )
-    .join("");
-  const yenRows = R.yenT
-    .map(
-      ([f, t, m]) =>
-        `<div class="yrow"><span class="who">${esc(nm(ps[f], f))}</span><span class="ar">→</span><span class="who">${esc(nm(ps[t], t))}</span><b>${m.toLocaleString("ja-JP")}円</b></div>`,
-    )
-    .join("");
   $("#transfers").innerHTML =
-    `<div class="rsh">麻雀の結果</div>` +
-    (miss.length === ps.length
+    miss.length === ps.length && !showYen
       ? '<div class="empty">最終スコアを入力すると、ここに各人の pt が出ます</div>'
-      : `<div class="ptlist">${ptRows}</div>` +
-        (miss.length ? '<p class="note">全員の最終スコアを入力すると順位が出ます（0の人も0と入力）</p>' : "")) +
-    (R.yenT.length || fee || S.exOn
-      ? `<div class="rsh">場代などの精算</div>` +
-        `<div class="ynets">${yenNet}</div>` +
-        (R.yenT.length ? `<div class="ylist">${yenRows}</div>` : '<div class="empty">場代・個別費用の受け渡しはありません</div>')
-      : "");
+      : `<table class="restab"><thead><tr><th></th><th>名前</th><th>麻雀</th>${showYen ? "<th>場代など</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` +
+        (miss.length ? '<p class="note">全員の最終スコアを入力すると順位が出ます（0の人も0と入力）</p>' : "");
   $("#rwarn").innerHTML = warns.map((w) => `<p class="note warn">⚠ ${w}</p>`).join("");
   const f = (v) =>
     Math.abs(v) < 0.5 ? "" : (v > 0 ? "+" : "−") + Math.round(Math.abs(v)).toLocaleString("ja-JP");
@@ -278,9 +261,10 @@ function calc() {
     .join("");
   calc.text = [
     "【雀帳 精算】レート スコア1あたり " + r + "pt",
-    "― 麻雀の結果 ―",
-    ...order.map((i) => `${nm(ps[i], i)}：${has(ps[i].score) ? fpt(miss.length ? mj[i] : R.ptR[i]) : "未入力"}`),
-    ...(R.yenT.length ? ["― 場代などの精算 ―", ...yorder.map((i) => `${nm(ps[i], i)}：${fyen(R.yenR[i])}`), "（受け渡し）", ...R.yenT.map(([f, t, m]) => `${nm(ps[f], f)} → ${nm(ps[t], t)}：${m.toLocaleString("ja-JP")}円`)] : []),
+    ...order.map(
+      (i) =>
+        `${nm(ps[i], i)}：麻雀 ${has(ps[i].score) ? fpt(miss.length ? mj[i] : R.ptR[i]) : "未入力"}${showYen ? ` ／ 場代など ${fyen(R.yenR[i])}` : ""}`,
+    ),
   ].join("\n");
   save();
 }

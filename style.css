@@ -1173,3 +1173,39 @@ main[hidden] {
 .ynet b.m {
   color: var(--red);
 }
+
+/* 精算結果の表（人ごとに pt と場代など） */
+.restab {
+  margin-top: 10px;
+  font-size: 15px;
+}
+.restab th {
+  text-align: right;
+}
+.restab th:nth-child(2) {
+  text-align: left;
+}
+.restab td {
+  padding: 10px 6px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.restab td.rk {
+  color: var(--accT);
+  text-align: center;
+  width: 1.6em;
+}
+.restab td.who {
+  text-align: left;
+  font-weight: 700;
+  white-space: normal;
+}
+.restab td.p {
+  color: var(--pos);
+}
+.restab td.m {
+  color: var(--red);
+}
+.restab tr.top td {
+  background: var(--acc2);
+}
