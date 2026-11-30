@@ -1290,7 +1290,7 @@ main[hidden] {
   margin-top: 6px;
 }
 .cpk button {
-  height: 48px;
+  height: 42px;
   border: 0;
   border-radius: 12px;
   background: var(--chip);
@@ -1314,4 +1314,39 @@ main[hidden] {
 /* 電卓が出ている間は、下の内容が隠れないよう余白をとる */
 body.padopen {
   padding-bottom: 380px;
+}
+
+/* 電卓の上部：精算の見込み */
+#cpprev {
+  background: var(--acc2);
+  border-radius: 12px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+#cpprev:empty {
+  display: none;
+}
+.pvh {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accT);
+}
+.pvt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.pvt b {
+  font-variant-numeric: tabular-nums;
+}
+.pvt b.p {
+  color: var(--pos);
+}
+.pvt b.m {
+  color: var(--red);
+}
+.pvw {
+  color: var(--red);
+  font-weight: 700;
 }
