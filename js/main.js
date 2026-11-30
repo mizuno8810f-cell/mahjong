@@ -26,6 +26,7 @@ function all() {
   calc();
   rGames();
   rRuleCard();
+  rPay();
 }
 
 document.addEventListener("input", (e) => {
@@ -99,6 +100,7 @@ document.addEventListener("input", (e) => {
       rFees();
       rExtras();
       rGames();
+      rPay();
     }
     return calc();
   }

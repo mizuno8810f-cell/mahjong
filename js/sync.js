@@ -42,6 +42,7 @@ function checkRO() {
     pend = {};
     keepPend();
     applyRO();
+    rPay(); // 閲覧のみになったら「誰が誰に払うか」の入力と結果を消す
   }
 }
 setInterval(checkRO, 60000);
