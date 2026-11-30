@@ -33,6 +33,8 @@ function rFees() {
   const w = S.weightOn;
   $("#wOn").checked = w;
   $("#whint").hidden = !w;
+  // 場代の合計の欄に保存済みの値を入れる（入力中なら書き換えない）
+  if (document.activeElement !== $("#fee")) $("#fee").value = S.fee || "";
   $("#flbl").className = "lbl frow" + (w ? " w" : "");
   $("#flbl").innerHTML =
     `<span>名前</span><span>立替額</span><span></span>${w ? "<span></span>" : ""}<span style="text-align:right">負担</span>`;
