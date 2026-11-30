@@ -182,25 +182,8 @@ function settle(st) {
   const yenR = roundNet(yen, st.unit || 1); // 場代・個別費用の差引（円。端数の単位で丸める）
   return {
     r, mj, fee, ws, wsum, fb, paid, xb, xp, subs, X, noFee, miss, ptR, yenR,
-    ptT: miss.length ? [] : transfersOf(ptR), // 未入力があるうちは pt の精算はしない
-    yenT: transfersOf(yenR),
+    yenT: transfersOf(yenR), // 円（場代など）だけ「誰が誰に」を出す。pt は各人の結果を出すだけ
   };
-}
-// 同じ人どうしの pt と円は1行にまとめて表示する（例：D → C 4,000pt と 1,000円）
-function pairList(ps, R) {
-  const m = new Map();
-  R.ptT.forEach(([f, t, v]) => m.set(f + ">" + t, { f, t, pt: v, yen: 0 }));
-  R.yenT.forEach(([f, t, v]) => {
-    const k = f + ">" + t;
-    if (m.has(k)) m.get(k).yen = v;
-    else m.set(k, { f, t, pt: 0, yen: v });
-  });
-  return [...m.values()].map((x) => ({
-    ...x,
-    text: [x.pt ? x.pt.toLocaleString("ja-JP") + "pt" : "", x.yen ? x.yen.toLocaleString("ja-JP") + "円" : ""]
-      .filter((s) => s)
-      .join(" と "),
-  }));
 }
 function calc() {
   const ps = S.players,
@@ -250,20 +233,31 @@ function calc() {
       : "";
   if (!fOk) warns.push("場代の立替額の合計が場代と一致していません");
   if (S.weightOn && !R.wsum && fee) warns.push("負担割合がすべて0です");
-  // 誰が誰に（pt と円は別々に計算し、同じ人どうしは1行にまとめて表示）
-  const L = pairList(ps, R);
+  // 精算結果：麻雀は各人の pt（順位つき）、場代などは「誰が誰にいくら」（円）
+  const order = ps.map((p, i) => i).sort((x, y) => R.ptR[y] - R.ptR[x] || x - y);
+  const ptRows = order
+    .map((i) => {
+      const v = R.ptR[i],
+        rk = R.ptR.filter((w) => w > v).length + 1;
+      return `<div class="ptrow${!miss.length && rk === 1 ? " top" : ""}"><span class="rk">${miss.length ? "" : rk}</span><span class="who">${esc(nm(ps[i], i))}</span><b class="${!has(ps[i].score) ? "" : v > 0 ? "p" : v < 0 ? "m" : ""}">${has(ps[i].score) ? fpt(miss.length ? mj[i] : v) : "未入力"}</b></div>`;
+    })
+    .join("");
+  const yenRows = R.yenT
+    .map(
+      ([f, t, m]) =>
+        `<div class="yrow"><span class="who">${esc(nm(ps[f], f))}</span><span class="ar">→</span><span class="who">${esc(nm(ps[t], t))}</span><b>${m.toLocaleString("ja-JP")}円</b></div>`,
+    )
+    .join("");
   $("#transfers").innerHTML =
-    (L.length
-      ? L.map(
-          (x) =>
-            `<div class="tr"><span class="who">${esc(nm(ps[x.f], x.f))}</span><span class="ar">→</span><span class="who">${esc(nm(ps[x.t], x.t))}</span><span class="amt">${x.text}</span></div>`,
-        ).join("")
-      : "") +
-    (miss.length
-      ? `<div class="empty">${L.length ? "麻雀の pt は、" : ""}全員の最終スコアを入力すると、ここに「誰が誰に何pt」が出ます（0の人も0と入力）</div>`
-      : L.length
-        ? ""
-        : '<div class="empty">スコアや場代を入れると、ここに「誰が誰に何pt・何円」が出ます</div>');
+    `<div class="rsh">麻雀の結果</div>` +
+    (miss.length === ps.length
+      ? '<div class="empty">最終スコアを入力すると、ここに各人の pt が出ます</div>'
+      : `<div class="ptlist">${ptRows}</div>` +
+        (miss.length ? '<p class="note">全員の最終スコアを入力すると順位が出ます（0の人も0と入力）</p>' : "")) +
+    (R.yenT.length || fee || S.exOn
+      ? `<div class="rsh">場代などの精算</div>` +
+        (R.yenT.length ? `<div class="ylist">${yenRows}</div>` : '<div class="empty">場代・個別費用の受け渡しはありません</div>')
+      : "");
   $("#rwarn").innerHTML = warns.map((w) => `<p class="note warn">⚠ ${w}</p>`).join("");
   const f = (v) =>
     Math.abs(v) < 0.5 ? "" : (v > 0 ? "+" : "−") + Math.round(Math.abs(v)).toLocaleString("ja-JP");
@@ -275,13 +269,9 @@ function calc() {
     .join("");
   calc.text = [
     "【雀帳 精算】レート スコア1あたり " + r + "pt",
-    "― 麻雀（pt）―",
-    ...ps.map((p, i) => `${nm(p, i)}：${has(p.score) ? fpt(miss.length ? mj[i] : R.ptR[i]) : "未入力"}`),
-    "― 場代など（円）―",
-    ...ps.map((p, i) => `${nm(p, i)}：${fyen(R.yenR[i])}`),
-    "― 誰が誰に ―",
-    ...(L.length ? L.map((x) => `${nm(ps[x.f], x.f)} → ${nm(ps[x.t], x.t)}：${x.text}`) : ["なし"]),
-    ...(miss.length ? ["（最終スコアが未入力の人がいるため、麻雀の pt は未計算：" + miss.join("・") + "）"] : []),
+    "― 麻雀の結果 ―",
+    ...order.map((i) => `${nm(ps[i], i)}：${has(ps[i].score) ? fpt(miss.length ? mj[i] : R.ptR[i]) : "未入力"}`),
+    ...(R.yenT.length ? ["― 場代などの精算 ―", ...R.yenT.map(([f, t, m]) => `${nm(ps[f], f)} → ${nm(ps[t], t)}：${m.toLocaleString("ja-JP")}円`)] : []),
   ].join("\n");
   save();
 }

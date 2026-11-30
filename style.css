@@ -1062,3 +1062,79 @@ main[hidden] {
   color: var(--mute);
   font-size: 13px;
 }
+
+/* 精算結果（1画面に収まるよう、行を小さめに） */
+.rsh {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--mute);
+  margin: 12px 0 6px;
+}
+.ptlist,
+.ylist {
+  display: grid;
+  gap: 4px;
+}
+.ptrow {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--chip);
+}
+.ptrow.top {
+  background: var(--acc2);
+}
+.ptrow .rk {
+  font-weight: 800;
+  color: var(--accT);
+  text-align: center;
+}
+.ptrow .who,
+.yrow .who {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ptrow b {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.ptrow b.p {
+  color: var(--pos);
+}
+.ptrow b.m {
+  color: var(--red);
+}
+.yrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: var(--acc2);
+  font-size: 14px;
+}
+.yrow .ar {
+  color: var(--accT);
+  font-weight: 800;
+  text-align: center;
+}
+.yrow b {
+  color: var(--accT);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bdet {
+  margin-top: 10px;
+}
+.bdet summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--mute);
+}
