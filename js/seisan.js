@@ -39,7 +39,7 @@ function rFees() {
   $("#fees").innerHTML = S.players
     .map(
       (p, i) =>
-        `<div class="frow${w ? " w" : ""}"><span class="nm">${esc(nm(p, i))}</span><input class="num" data-k="paid" data-id="${p.id}" value="${esc(p.paid)}" inputmode="numeric" placeholder="立替 0" aria-label="${esc(nm(p, i))}の立替額"><button class="btn sm" data-act="full" data-id="${p.id}">全額</button>${w ? `<label class="wt wl"><span>割合</span><input class="num" data-k="weight" data-id="${p.id}" value="${esc(p.weight)}" inputmode="decimal" aria-label="${esc(nm(p, i))}の負担割合"></label>` : ""}<span class="yen bd" id="b-${p.id}"></span></div>`,
+        `<div class="frow${w ? " w" : ""}"><span class="nm">${esc(nm(p, i))}</span><input class="num" data-k="paid" data-id="${p.id}" value="${esc(p.paid)}" inputmode="none" data-calc="1" placeholder="立替 0" aria-label="${esc(nm(p, i))}の立替額"><button class="btn sm" data-act="full" data-id="${p.id}">全額</button>${w ? `<label class="wt wl"><span>割合</span><input class="num" data-k="weight" data-id="${p.id}" value="${esc(p.weight)}" inputmode="decimal" aria-label="${esc(nm(p, i))}の負担割合"></label>` : ""}<span class="yen bd" id="b-${p.id}"></span></div>`,
     )
     .join("");
 }
@@ -71,7 +71,7 @@ function rExtras() {
           p.items
             .map(
               (it) =>
-                `<div class="xi"><input data-k="ilabel" data-id="${p.id}" data-i="${it.id}" value="${esc(it.label)}" placeholder="内容（例: ドリンク）" aria-label="内容"><input class="num" data-k="iamt" data-id="${p.id}" data-i="${it.id}" value="${esc(it.amount)}" inputmode="numeric" placeholder="金額" aria-label="金額"><select data-k="ipayer" data-id="${p.id}" data-i="${it.id}" aria-label="立て替えた人">${payerOpts(it.payer || "fee")}</select><button class="btn sm" data-act="deli" data-id="${p.id}" data-i="${it.id}" aria-label="明細を削除">×</button></div>`,
+                `<div class="xi"><input data-k="ilabel" data-id="${p.id}" data-i="${it.id}" value="${esc(it.label)}" placeholder="内容（例: ドリンク）" aria-label="内容"><input class="num" data-k="iamt" data-id="${p.id}" data-i="${it.id}" value="${esc(it.amount)}" inputmode="none" data-calc="1" placeholder="金額" aria-label="金額"><select data-k="ipayer" data-id="${p.id}" data-i="${it.id}" aria-label="立て替えた人">${payerOpts(it.payer || "fee")}</select><button class="btn sm" data-act="deli" data-id="${p.id}" data-i="${it.id}" aria-label="明細を削除">×</button></div>`,
             )
             .join("") +
           `<button class="btn sm add" data-act="addi" data-id="${p.id}">＋ 明細を追加</button></div>`,

@@ -78,7 +78,7 @@ function rPay() {
   ${S.players
     .map((p, i) => {
       const c = vals[p.id] || { sign: 1, v: "" };
-      return `<div class="payrow"><span class="nm">${esc(nm(p, i))}</span><button class="sign ${c.sign > 0 ? "p" : "m"}" data-pay="sign" data-id="${p.id}" aria-label="符号を切り替え">${c.sign > 0 ? "＋" : "−"}</button><input class="num" data-pay="v" data-id="${p.id}" value="${esc(c.v)}" inputmode="numeric" placeholder="0" aria-label="${esc(nm(p, i))}の金額"><span>円</span></div>`;
+      return `<div class="payrow"><span class="nm">${esc(nm(p, i))}</span><button class="sign ${c.sign > 0 ? "p" : "m"}" data-pay="sign" data-id="${p.id}" aria-label="符号を切り替え">${c.sign > 0 ? "＋" : "−"}</button><input class="num" data-pay="v" data-id="${p.id}" value="${esc(c.v)}" inputmode="none" data-calc="signed" placeholder="0" aria-label="${esc(nm(p, i))}の金額"><span>円</span></div>`;
     })
     .join("")}
   <div class="sum" id="paysum"></div>

@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="雀帳">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261130r">
+<link rel="stylesheet" href="style.css?v=20261130u">
 </head>
 <body>
 <header><div class="in"><h1>雀帳</h1><span class="hacts"><button class="btn sm" id="a2hsTop" hidden>📲 ホームに追加</button><button class="btn sm" id="reset2">リセット</button></span></div></header>
@@ -26,6 +26,16 @@
   <p class="hint" style="margin:0 0 6px">この卓の変更は自動で記録されています。「この時点に戻す」で、その時刻の内容に戻せます（戻した操作も記録されるので、やり直せます）。</p>
   <div id="histlist"></div>
 </div></div>
+<div id="cpad" hidden>
+  <div class="cpd"><div class="cpe"><span id="cpexpr">0</span><b id="cpres"></b></div><p id="cpmsg"></p>
+  <div class="cpk">
+    <button data-cp="7">7</button><button data-cp="8">8</button><button data-cp="9">9</button><button data-cp="bs" class="fn" aria-label="1文字消す">⌫</button>
+    <button data-cp="4">4</button><button data-cp="5">5</button><button data-cp="6">6</button><button data-cp="-" class="op">−</button>
+    <button data-cp="1">1</button><button data-cp="2">2</button><button data-cp="3">3</button><button data-cp="+" class="op">＋</button>
+    <button data-cp="c" class="fn">C</button><button data-cp="0">0</button><button data-cp="00">00</button><button data-cp="eq" class="op">＝</button>
+  </div>
+  <div class="cpb"><button data-cp="cancel" class="btn">キャンセル</button><button data-cp="ok" class="btn pri">入れる</button></div></div>
+</div>
 <div class="modal" id="a2m" hidden><div class="mbox" id="a2b" role="dialog" aria-modal="true"></div></div>
 <div class="modal" id="rec" hidden><div class="mbox" id="recb" role="dialog" aria-modal="true"></div></div>
 <div class="modal" id="tm" hidden><div class="mbox" id="tmb" role="dialog" aria-modal="true"></div></div>
@@ -103,7 +113,7 @@
   </section>
   <section class="card">
     <h2><span class="n">4</span>場代</h2>
-    <div class="row" style="grid-template-columns:auto minmax(0,1fr) auto"><span>合計</span><input id="fee" class="num" inputmode="numeric" placeholder="0"><span>円</span></div>
+    <div class="row" style="grid-template-columns:auto minmax(0,1fr) auto"><span>合計</span><input id="fee" class="num" inputmode="none" data-calc="1" placeholder="0"><span>円</span></div>
     <div class="lbl" id="flbl"></div>
     <div id="fees"></div>
     <div class="sum" id="fsum"></div>
@@ -131,15 +141,16 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <!-- アプリの処理（読み込み順が大事。更新したら ?v= の値を変えて、スマホに残った古いファイルを使わせない） -->
-<script src="js/core.js?v=20261130r"></script>
-<script src="js/ui.js?v=20261130r"></script>
-<script src="js/seisan.js?v=20261130r"></script>
-<script src="js/scores.js?v=20261130r"></script>
-<script src="js/sync.js?v=20261130r"></script>
-<script src="js/history.js?v=20261130r"></script>
-<script src="js/records.js?v=20261130r"></script>
-<script src="js/pay.js?v=20261130r"></script>
-<script src="js/tools.js?v=20261130r"></script>
-<script src="js/main.js?v=20261130r"></script>
+<script src="js/core.js?v=20261130u"></script>
+<script src="js/ui.js?v=20261130u"></script>
+<script src="js/seisan.js?v=20261130u"></script>
+<script src="js/scores.js?v=20261130u"></script>
+<script src="js/sync.js?v=20261130u"></script>
+<script src="js/history.js?v=20261130u"></script>
+<script src="js/records.js?v=20261130u"></script>
+<script src="js/pay.js?v=20261130u"></script>
+<script src="js/calcpad.js?v=20261130u"></script>
+<script src="js/tools.js?v=20261130u"></script>
+<script src="js/main.js?v=20261130u"></script>
 </body>
 </html>
