@@ -7,7 +7,8 @@
 //   この端末の中（localStorage `mj-pay-<部屋ID>`）にだけ置き、卓が閲覧のみになったら消す
 
 const PAY_KEY = () => "mj-pay-" + room;
-let payState = null; // { open, vals: { プレイヤーID: { sign, v } }, result, t }
+let payState = null,
+  paySig = ""; // 入力画面を作ったときのメンバー（変わったときだけ作り直す） // { open, vals: { プレイヤーID: { sign, v } }, result, t }
 function payLoad() {
   try {
     payState = JSON.parse(localStorage.getItem(PAY_KEY())) || null;
@@ -60,7 +61,16 @@ function rPay() {
   const open = !!(payState && payState.open);
   $("#payopen").hidden = open;
   $("#pay").hidden = !open;
-  if (!open) return;
+  if (!open) {
+    paySig = "";
+    return;
+  }
+  // メンバー（名前・人数）が同じなら作り直さない（ほかの人の更新で画面全体を描き直しても、入力中のカーソルが外れないように）
+  const sig = S.players.map((p, i) => p.id + ":" + nm(p, i)).join("|");
+  if (sig === paySig && $("#pay").innerHTML) return;
+  paySig = sig;
+  const act = document.activeElement,
+    focusId = act && act.dataset && act.dataset.pay === "v" ? act.dataset.id : null; // 作り直したあと、入力中の欄にカーソルを戻す
   const vals = payState.vals || {};
   $("#pay").innerHTML = `<div class="rsh">誰が誰に払うかを計算</div>
   <p class="note warn paywarn">⚠ 賭け麻雀（お金を賭けること）は法律で禁止されています。絶対にやめましょう。<br>この計算は、場代などの立替を精算するためのものです。</p>
@@ -76,6 +86,10 @@ function rPay() {
   <div id="payres"></div>`;
   paySum();
   rPayResult();
+  if (focusId) {
+    const el = document.querySelector(`[data-pay=v][data-id="${focusId}"]`);
+    if (el) el.focus();
+  }
 }
 function paySum() {
   const s = S.players.reduce((a, p) => a + payVal((payState.vals || {})[p.id]), 0),
@@ -122,7 +136,7 @@ $("#payopen").addEventListener("click", () => {
   rPay();
 });
 $("#pay").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-pay]");
+  const b = e.target.closest("button[data-pay]"); // ボタンだけ（入力欄を押したときに画面を作り直さない）
   if (!b || !payState) return;
   const a = b.dataset.pay;
   if (a === "sign") {
@@ -146,6 +160,7 @@ $("#pay").addEventListener("click", (e) => {
   if (a === "close") payState.open = false;
   if (a === "calc") return payCalc();
   paySave();
+  paySig = "";
   rPay();
 });
 $("#pay").addEventListener("input", (e) => {
