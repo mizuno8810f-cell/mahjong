@@ -48,6 +48,7 @@ setInterval(checkRO, 60000);
 const me = nid();
 let room = null,
   synced = {},
+  view = {}, // 自分の画面（S）を最後に送った／反映したときの項目一覧。自分が変えた項目だけを送るための比較用
   srv = {},
   pend = {},
   late = {},
@@ -164,19 +165,21 @@ function unflat(m) {
   return st;
 }
 // 自分の変更 → 変わった項目を送信待ちに入れる（base＝入力した時点で知っていたDBの値）
+// 比べる相手は「自分の画面の前回の状態（view）」。DBの状態（synced）と比べると、
+// 届いたばかりでまだ画面に反映していないほかの人の変更（行の追加など）を、消したり戻したりしてしまうため
 function push() {
   const m = flat(S);
-  for (const k in synced) if (!(k in m) && synced[k] !== null) m[k] = null;
   let n = 0;
-  for (const k in m)
-    if (!eq(m[k], synced[k])) {
-      const v = m[k] ?? null;
-      synced[k] = v;
-      if (pend[k]) pend[k].v = v;
-      else pend[k] = { v, base: srv[k] ?? null, off: !navigator.onLine };
-      if (!navigator.onLine) pend[k].off = true;
-      n++;
-    }
+  const mark = (k, v) => {
+    synced[k] = v;
+    if (pend[k]) pend[k].v = v;
+    else pend[k] = { v, base: srv[k] ?? null, off: !navigator.onLine };
+    if (!navigator.onLine) pend[k].off = true;
+    n++;
+  };
+  for (const k in m) if (!eq(m[k], view[k])) mark(k, m[k] ?? null);
+  for (const k in view) if (!(k in m) && view[k] !== null) mark(k, null); // 自分が消した項目
+  view = m;
   if (n) {
     keepPend();
     clearTimeout(ptimer);
@@ -250,7 +253,7 @@ async function flush() {
           delete pend[k];
           synced[k] = rej[k];
           dropped++;
-          if (!patch(k, rej[k])) scheduleFull();
+          if (!applyPatch(k, rej[k])) scheduleFull();
         }
       });
     }
@@ -268,7 +271,7 @@ async function flush() {
       delete late[k];
       if (!eq(v, synced[k])) {
         synced[k] = v;
-        if (!patch(k, v)) scheduleFull();
+        if (!applyPatch(k, v)) scheduleFull();
         lt = true;
       }
     }
@@ -292,6 +295,12 @@ async function flush() {
   if (Object.keys(pend).length && !ptimer) ptimer = setTimeout(flush, 250);
 }
 // 他の人の変更 → 値だけなら該当欄を書き換え、構成の変更なら描き直し（入力中の欄は書き換えない）
+// ほかの人の値を画面（S）に反映し、view も合わせる（反映した値を自分の変更として送り返さないため）
+function applyPatch(key, v) {
+  if (!patch(key, v)) return false;
+  view[key] = flat(S)[key] ?? null;
+  return true;
+}
 function patch(key, v) {
   const a = key.split(":");
   if (key === "custom" || key === "fee") {
@@ -363,7 +372,7 @@ function onRemote(key, v) {
   }
   if (eq(synced[key], v)) return;
   synced[key] = v ?? null;
-  if (patch(key, v)) {
+  if (applyPatch(key, v)) {
     calc();
     calcG();
   } else scheduleFull();
@@ -378,6 +387,7 @@ function fullApply() {
   const mode = S.mode;
   S = unflat(synced);
   S.mode = mode;
+  view = flat(S);
   all();
   if (k) {
     const el = [...document.querySelectorAll("input,select")].find((x) => editKey(x) === k);
@@ -460,7 +470,7 @@ document.addEventListener("focusout", (e) => {
   const k = editKey(el);
   if (k && !(k in pend) && k in synced)
     setTimeout(() => {
-      if (document.activeElement !== el && patch(k, synced[k])) {
+      if (document.activeElement !== el && applyPatch(k, synced[k])) {
         calc();
         calcG();
       }
@@ -524,6 +534,7 @@ async function enter(no) {
   const mode = S.mode;
   S = cells.length || Object.keys(pend).length ? unflat(synced) : fresh();
   S.mode = mode;
+  view = cells.length || Object.keys(pend).length ? flat(S) : {}; // 新しい卓は全部を送る
   openChan(no);
   all();
   applyRO();
@@ -594,6 +605,7 @@ async function leave() {
   lastUpd = 0;
   editing = {};
   synced = {};
+  view = {};
   srv = {};
   pend = {};
   late = {};
