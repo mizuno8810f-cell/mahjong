@@ -224,6 +224,7 @@ async function flush() {
       const ac = new AbortController(),
         tm = setTimeout(() => ac.abort(), 10000),
         now = new Date().toISOString();
+      on.forEach((k) => noteMine(k, now));
       const { error } = await sb
         .from("mj_cells")
         .upsert(on.map((k) => ({ room_id: r, key: k, value: sent[k].v, updated_at: now })))
@@ -311,7 +312,7 @@ function patch(key, v) {
     return true;
   }
   if (key === "unit" || key === "rateMode") {
-    S[key] = v;
+    S[key] = v ?? DEF[key]; // 「なし」は初期値（点3・1円）
     rRate();
     rUnit();
     return true;
@@ -362,10 +363,40 @@ const scheduleFull = () => {
   clearTimeout(applyT);
   applyT = setTimeout(fullApply, 80);
 };
-function onRemote(key, v) {
+// 自分が送った保存の控え：項目ごとに、送ったときの時刻（updated_at）を最近10件・30秒だけ覚える。
+// 自分の古い保存の知らせが、新しい保存より後に届いたときに、それを「ほかの人の変更」と取り違えないため。
+// ほかの人の保存は時刻が一致しないので、取り違えない
+const mine = {};
+function noteMine(k, at) {
+  const now = Date.now(),
+    l = (mine[k] = (mine[k] || []).filter((x) => now - x.t < 30000));
+  l.push({ ms: Date.parse(at), t: now });
+  if (l.length > 10) l.shift();
+}
+// 届いた知らせが、自分の「最後ではない」送信のもの＝古い知らせ
+function staleMine(k, at) {
+  const l = mine[k],
+    ms = Date.parse(at);
+  if (!l || !l.length || !ms) return false;
+  const i = l.findIndex((x) => x.ms === ms);
+  return i >= 0 && i < l.length - 1;
+}
+// リアルタイムの知らせでは、supabase-js が "5" のような数字に見える文字を数値の 5 に変えてしまうので、
+// 項目ごとに本来の型（文字・数値・はい/いいえ）に戻す
+const STR_KEYS = /^(rateMode|custom|fee|exPayer|p:[^:]+:(name|score|paid|weight)|i:[^:]+:[^:]+:(label|amount|payer))$/;
+function fixType(k, v) {
+  if (v === null || v === undefined) return null;
+  if (STR_KEYS.test(k)) return typeof v === "string" ? v : String(v);
+  if (k === "unit" || /^p:[^:]+:sign$/.test(k)) return Number(v);
+  if (k === "weightOn" || k === "exOn") return v === true || v === "true";
+  return v;
+}
+function onRemote(key, v, at) {
+  v = fixType(key, v);
   lastUpd = Date.now();
   srv[key] = v ?? null;
   // 自分の送信待ち・送信中の項目に届いた値は取っておき、送信が終わってから反映する
+  if (staleMine(key, at)) return; // 自分の古い保存の知らせ
   if (key in pend) {
     late[key] = v ?? null;
     return;
@@ -558,7 +589,7 @@ function openChan(no) {
     { event: "*", schema: "public", table: "mj_cells", filter: "room_id=eq." + no },
     (pl) => {
       const n = pl.new;
-      if (n && n.key) onRemote(n.key, n.value);
+      if (n && n.key) onRemote(n.key, n.value, n.updated_at);
     },
   )
     .on("presence", { event: "sync" }, () => {
@@ -577,6 +608,8 @@ function openChan(no) {
         setSync(Object.keys(pend).length ? "保存中…" : "同期済み ✓");
         trSent = undefined;
         track(trWant);
+        // 読み込んでから受け取りを始めるまでの間に入ったほかの人の変更を、取りこぼさないよう読み直す
+        resync();
       } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") {
         setSync(navigator.onLine ? "再接続中…" : "オフライン：つながったら同期します");
         chan = null;
