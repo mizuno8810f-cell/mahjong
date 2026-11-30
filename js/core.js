@@ -16,6 +16,7 @@ const fresh = () => ({
   exOn: false,
   exPayer: "fee",
   unit: 1,
+  ptUnit: 1,
   games: [],
   mode: "seisan",
   rules: null,

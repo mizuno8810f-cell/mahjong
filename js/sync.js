@@ -68,7 +68,7 @@ const canon = (v) =>
       : x,
   );
 const eq = (a, b) => canon(a) === canon(b);
-const SCAL = ["rateMode", "custom", "fee", "weightOn", "exOn", "exPayer", "unit", "rules"],
+const SCAL = ["rateMode", "custom", "fee", "weightOn", "exOn", "exPayer", "unit", "ptUnit", "rules"],
   PF = ["name", "sign", "score", "paid", "weight"],
   IF = ["label", "amount", "payer"];
 const homeMsg = (t) => {
@@ -98,6 +98,7 @@ const DEF = {
   exOn: false,
   exPayer: "fee",
   unit: 1,
+  ptUnit: 1,
   name: "",
   sign: 1,
   score: "",
@@ -312,7 +313,7 @@ function patch(key, v) {
     if (key === "custom" && document.activeElement !== el) rRate();
     return true;
   }
-  if (key === "unit" || key === "rateMode") {
+  if (key === "unit" || key === "ptUnit" || key === "rateMode") {
     S[key] = v ?? DEF[key]; // 「なし」は初期値（点3・1円）
     rRate();
     rUnit();
@@ -388,7 +389,7 @@ const STR_KEYS = /^(rateMode|custom|fee|exPayer|p:[^:]+:(name|score|paid|weight)
 function fixType(k, v) {
   if (v === null || v === undefined) return null;
   if (STR_KEYS.test(k)) return typeof v === "string" ? v : String(v);
-  if (k === "unit" || /^p:[^:]+:sign$/.test(k)) return Number(v);
+  if (k === "unit" || k === "ptUnit" || /^p:[^:]+:sign$/.test(k)) return Number(v);
   if (k === "weightOn" || k === "exOn") return v === true || v === "true";
   return v;
 }

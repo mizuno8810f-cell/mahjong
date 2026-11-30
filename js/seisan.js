@@ -85,6 +85,9 @@ function rUnit() {
   document
     .querySelectorAll("[data-unit]")
     .forEach((b) => b.classList.toggle("on", +b.dataset.unit === S.unit));
+  document
+    .querySelectorAll("[data-ptunit]")
+    .forEach((b) => b.classList.toggle("on", +b.dataset.ptunit === (S.ptUnit || 1)));
 }
 // ===== 精算の計算 =====
 // 麻雀の結果は pt（スコア × レート）、場代・個別費用は円。pt と円は混ぜずに、別々に「誰が誰に」を出す
@@ -179,7 +182,7 @@ function settle(st) {
     });
   }
   const miss = ps.map((p, i) => (has(p.score) ? null : nm(p, i))).filter((x) => x); // 最終スコアが未入力の人
-  const ptR = roundNet(mj, 1); // 麻雀の差引（pt。1pt単位）
+  const ptR = roundNet(mj, st.ptUnit || 1); // 麻雀の差引（pt。端数の単位で丸める）
   const yen = ps.map((p, i) => paid[i] - fb[i] + xp[i] - xb[i]);
   const yenR = roundNet(yen, st.unit || 1); // 場代・個別費用の差引（円。端数の単位で丸める）
   return {

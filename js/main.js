@@ -180,6 +180,11 @@ document.addEventListener("click", (e) => {
     if (S.rateMode === "c") $("#custom").focus();
     return calc();
   }
+  if (b.dataset.ptunit) {
+    S.ptUnit = +b.dataset.ptunit;
+    rUnit();
+    return calc();
+  }
   if (b.dataset.unit) {
     S.unit = +b.dataset.unit;
     rUnit();
