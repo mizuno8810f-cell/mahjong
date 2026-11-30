@@ -957,3 +957,92 @@ main[hidden] {
     display: none;
   }
 }
+
+/* 実績 */
+#recbtn {
+  background: var(--acc);
+  color: #fff;
+  width: 100%;
+}
+.idbox {
+  font-size: 30px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.04em;
+  background: var(--acc2);
+  color: var(--accT);
+  border-radius: 14px;
+  padding: 18px 10px;
+  margin: 10px 0;
+  word-break: break-all;
+}
+.idwarn {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.plist {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.pchoice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--chip);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pchoice input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--acc);
+}
+.recsum {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+.recsum div {
+  background: var(--acc2);
+  border-radius: 12px;
+  padding: 8px;
+  text-align: center;
+}
+.recsum span {
+  display: block;
+  font-size: 11px;
+  color: var(--mute);
+}
+.recsum b {
+  font-size: 17px;
+  font-weight: 800;
+}
+.recitem {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 14px;
+}
+.rh {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.rh span {
+  color: var(--mute);
+  font-size: 13px;
+}
+.rl {
+  margin-top: 2px;
+}
+#rec b.p {
+  color: var(--pos);
+}
+#rec b.m {
+  color: var(--red);
+}

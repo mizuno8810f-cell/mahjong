@@ -19,8 +19,7 @@ function rRate() {
     .forEach((b) => b.classList.toggle("on", b.dataset.rate === S.rateMode));
   $("#custom").value = S.rateMode === "c" ? S.custom : String(rate());
   const r = rate();
-  $("#ratehint").textContent =
-    `1,000点あたり ${r.toLocaleString("ja-JP")}円 ／ スコア ＋10 なら ${syen(10 * r)}`;
+  $("#ratehint").textContent = `スコア1あたり ${r.toLocaleString("ja-JP")}pt ／ スコア ＋10 なら ${fpt(10 * r)}`;
 }
 function rScores() {
   $("#scores").innerHTML = S.players
@@ -85,30 +84,80 @@ function rUnit() {
     .querySelectorAll("[data-unit]")
     .forEach((b) => b.classList.toggle("on", +b.dataset.unit === S.unit));
 }
-function calc() {
-  const ps = S.players,
+// ===== 精算の計算 =====
+// 麻雀の結果は pt（スコア × レート）、場代・個別費用は円。pt と円は混ぜずに、別々に「誰が誰に」を出す
+const rateOf = (st) => (st.rateMode === "3" ? 30 : st.rateMode === "5" ? 50 : num(st.custom));
+const fpt = (v) => {
+  const r = Math.round(v);
+  return (r > 0 ? "+" : r < 0 ? "−" : "±") + Math.abs(r).toLocaleString("ja-JP") + "pt";
+};
+const fyen = (v) => {
+  const r = Math.round(v);
+  return (r > 0 ? "+" : r < 0 ? "−" : "±") + Math.abs(r).toLocaleString("ja-JP") + "円";
+};
+// 各人の差引を単位 u に丸める（最大剰余法で全員の合計を保つ）
+function roundNet(net, u) {
+  const fl = net.map((v) => Math.floor(v / u + 1e-9) * u);
+  let rem = Math.round((net.reduce((a, b) => a + b, 0) - fl.reduce((a, b) => a + b, 0)) / u);
+  const rn = fl.slice();
+  net
+    .map((v, i) => [i, v - fl[i]])
+    .sort((a, b) => b[1] - a[1])
+    .forEach(([i]) => {
+      if (rem > 0) {
+        rn[i] += u;
+        rem--;
+      }
+    });
+  return rn.map((v) => Math.round(v));
+}
+// 送り合いのリスト（最大の支払側と最大の受取側を順に組み合わせる）
+function transfersOf(rn) {
+  const cr = [],
+    db = [];
+  rn.forEach((v, i) => {
+    if (v > 0) cr.push([i, v]);
+    else if (v < 0) db.push([i, -v]);
+  });
+  cr.sort((a, b) => b[1] - a[1]);
+  db.sort((a, b) => b[1] - a[1]);
+  const T = [];
+  let a = 0,
+    b = 0;
+  while (a < db.length && b < cr.length) {
+    const m = Math.min(db[a][1], cr[b][1]);
+    T.push([db[a][0], cr[b][0], m]);
+    db[a][1] -= m;
+    cr[b][1] -= m;
+    if (!db[a][1]) a++;
+    if (!cr[b][1]) b++;
+  }
+  return T;
+}
+// 卓の状態 st から精算を計算する（画面には触らない。実績画面からも使う）
+function settle(st) {
+  const ps = st.players,
     n = ps.length,
-    r = rate(),
+    r = rateOf(st),
     z = () => Array(n).fill(0);
-  const mj = ps.map((p) => p.sign * num(p.score) * r);
-  const fee = num(S.fee);
-  const ws = ps.map((p) => (S.weightOn ? Math.max(0, num(p.weight)) : 1)),
+  const mj = ps.map((p) => p.sign * num(p.score) * r); // 麻雀の結果（pt）
+  const fee = num(st.fee);
+  const ws = ps.map((p) => (st.weightOn ? Math.max(0, num(p.weight)) : 1)),
     wsum = ws.reduce((a, b) => a + b, 0);
-  const fb = ws.map((w) => (wsum ? (fee * w) / wsum : 0));
-  const paid = ps.map((p) => num(p.paid));
-  const xb = z(),
-    xp = z(),
-    warns = [];
-  if (S.exOn) {
+  const fb = ws.map((w) => (wsum ? (fee * w) / wsum : 0)); // 場代の負担（円）
+  const paid = ps.map((p) => num(p.paid)); // 場代の立替（円）
+  const xb = z(), // 個別費用の自己負担（円）
+    xp = z(), // 個別費用の立替（円）
+    subs = z();
+  let X = 0,
+    noFee = false;
+  if (st.exOn) {
     const pt = paid.reduce((a, b) => a + b, 0);
-    let X = 0,
-      noFee = false;
     ps.forEach((p, i) => {
-      let sub = 0;
       (p.items || []).forEach((it) => {
         const a = num(it.amount);
         if (!a) return;
-        sub += a;
+        subs[i] += a;
         const pv = it.payer || "fee";
         if (pv === "self") return;
         if (pv === "fee") {
@@ -118,21 +167,55 @@ function calc() {
           } else noFee = true;
           return;
         }
-        const pi = idx(pv);
+        const pi = ps.findIndex((q) => q.id === pv);
         if (pi >= 0) {
           xb[i] += a;
           xp[pi] += a;
         }
       });
-      X += sub;
+      X += subs[i];
+    });
+  }
+  const miss = ps.map((p, i) => (has(p.score) ? null : nm(p, i))).filter((x) => x); // 最終スコアが未入力の人
+  const ptR = roundNet(mj, 1); // 麻雀の差引（pt。1pt単位）
+  const yen = ps.map((p, i) => paid[i] - fb[i] + xp[i] - xb[i]);
+  const yenR = roundNet(yen, st.unit || 1); // 場代・個別費用の差引（円。端数の単位で丸める）
+  return {
+    r, mj, fee, ws, wsum, fb, paid, xb, xp, subs, X, noFee, miss, ptR, yenR,
+    ptT: miss.length ? [] : transfersOf(ptR), // 未入力があるうちは pt の精算はしない
+    yenT: transfersOf(yenR),
+  };
+}
+// 同じ人どうしの pt と円は1行にまとめて表示する（例：D → C 4,000pt と 1,000円）
+function pairList(ps, R) {
+  const m = new Map();
+  R.ptT.forEach(([f, t, v]) => m.set(f + ">" + t, { f, t, pt: v, yen: 0 }));
+  R.yenT.forEach(([f, t, v]) => {
+    const k = f + ">" + t;
+    if (m.has(k)) m.get(k).yen = v;
+    else m.set(k, { f, t, pt: 0, yen: v });
+  });
+  return [...m.values()].map((x) => ({
+    ...x,
+    text: [x.pt ? x.pt.toLocaleString("ja-JP") + "pt" : "", x.yen ? x.yen.toLocaleString("ja-JP") + "円" : ""]
+      .filter((s) => s)
+      .join(" と "),
+  }));
+}
+function calc() {
+  const ps = S.players,
+    R = settle(S),
+    { r, mj, fee, fb, paid, xb, xp, miss } = R,
+    warns = [];
+  if (S.exOn) {
+    ps.forEach((p, i) => {
       const e = document.getElementById("xt-" + p.id);
-      if (e) e.textContent = sub ? "小計 " + yen(sub) : "";
+      if (e) e.textContent = R.subs[i] ? "小計 " + yen(R.subs[i]) : "";
     });
     const h = $("#xsum");
-    if (h) h.textContent = yen(X);
-    if (noFee) warns.push("「場代を立て替えた人と同じ」の明細がありますが、場代の立替額が未入力です");
+    if (h) h.textContent = yen(R.X);
+    if (R.noFee) warns.push("「場代を立て替えた人と同じ」の明細がありますが、場代の立替額が未入力です");
   }
-  const miss = ps.map((p, i) => (has(p.score) ? null : nm(p, i))).filter((x) => x); // 最終スコアが未入力の人（0も「0」と入力）
   ps.forEach((p, i) => {
     const e = document.getElementById("y-" + p.id);
     if (e) {
@@ -140,7 +223,7 @@ function calc() {
         e.textContent = "未入力";
         e.className = "yen";
       } else {
-        e.textContent = syen(mj[i]);
+        e.textContent = fpt(mj[i]);
         e.className = "yen " + (mj[i] > 0.5 ? "p" : mj[i] < -0.5 ? "m" : "");
       }
     }
@@ -166,68 +249,39 @@ function calc() {
       ? `<span>立替合計 ${yen(ps2)} / 場代 ${yen(fee)}</span><b class="${fOk ? "ok" : "warn"}">${fOk ? "一致 ✓" : ps2 < fee ? "あと " + yen(fee - ps2) : yen(ps2 - fee) + " 多い"}</b>`
       : "";
   if (!fOk) warns.push("場代の立替額の合計が場代と一致していません");
-  if (S.weightOn && !wsum && fee) warns.push("負担割合がすべて0です");
-  const net = ps.map((p, i) => mj[i] + paid[i] - fb[i] + xp[i] - xb[i]);
-  // 送金（最少回数に近い貪欲法）
-  // 各人の差引を端数単位に丸める（最大剰余法で合計を保つ）→ 整数で送金を組む
-  const u = S.unit,
-    fl = net.map((v) => Math.floor(v / u + 1e-9) * u);
-  let rem = Math.round((net.reduce((a, b) => a + b, 0) - fl.reduce((a, b) => a + b, 0)) / u);
-  const rn = fl.slice();
-  net
-    .map((v, i) => [i, v - fl[i]])
-    .sort((a, b) => b[1] - a[1])
-    .forEach(([i]) => {
-      if (rem > 0) {
-        rn[i] += u;
-        rem--;
-      }
-    });
-  const cr = [],
-    db = [];
-  rn.forEach((v, i) => {
-    v = Math.round(v);
-    if (v > 0) cr.push([i, v]);
-    else if (v < 0) db.push([i, -v]);
-  });
-  cr.sort((a, b) => b[1] - a[1]);
-  db.sort((a, b) => b[1] - a[1]);
-  const T = [];
-  let a = 0,
-    b = 0;
-  while (a < db.length && b < cr.length) {
-    const m = Math.min(db[a][1], cr[b][1]);
-    T.push([db[a][0], cr[b][0], m]);
-    db[a][1] -= m;
-    cr[b][1] -= m;
-    if (!db[a][1]) a++;
-    if (!cr[b][1]) b++;
-  }
-  if (miss.length) T.length = 0; // 未入力があるうちは精算しない
-  $("#transfers").innerHTML = miss.length
-    ? '<div class="empty">全員の最終スコアを入力すると、ここに「誰が誰にいくら」が出ます（0の人も0と入力）</div>'
-    : T.length
-      ? T.map(
-          ([f, t, m]) =>
-            `<div class="tr"><span class="who">${esc(nm(ps[f], f))}</span><span class="ar">→</span><span class="who">${esc(nm(ps[t], t))}</span><span class="amt">${yen(m)}</span></div>`,
+  if (S.weightOn && !R.wsum && fee) warns.push("負担割合がすべて0です");
+  // 誰が誰に（pt と円は別々に計算し、同じ人どうしは1行にまとめて表示）
+  const L = pairList(ps, R);
+  $("#transfers").innerHTML =
+    (L.length
+      ? L.map(
+          (x) =>
+            `<div class="tr"><span class="who">${esc(nm(ps[x.f], x.f))}</span><span class="ar">→</span><span class="who">${esc(nm(ps[x.t], x.t))}</span><span class="amt">${x.text}</span></div>`,
         ).join("")
-      : '<div class="empty">スコアや場代を入れると、ここに「誰が誰にいくら」が出ます</div>';
+      : "") +
+    (miss.length
+      ? `<div class="empty">${L.length ? "麻雀の pt は、" : ""}全員の最終スコアを入力すると、ここに「誰が誰に何pt」が出ます（0の人も0と入力）</div>`
+      : L.length
+        ? ""
+        : '<div class="empty">スコアや場代を入れると、ここに「誰が誰に何pt・何円」が出ます</div>');
   $("#rwarn").innerHTML = warns.map((w) => `<p class="note warn">⚠ ${w}</p>`).join("");
   const f = (v) =>
     Math.abs(v) < 0.5 ? "" : (v > 0 ? "+" : "−") + Math.round(Math.abs(v)).toLocaleString("ja-JP");
   $("#tbody").innerHTML = ps
     .map(
       (p, i) =>
-        `<tr><td>${esc(nm(p, i))}</td><td>${has(p.score) ? f(mj[i]) : "未入力"}</td><td>${f(-fb[i])}</td><td>${f(-xb[i])}</td><td>${f(paid[i] + xp[i])}</td><td class="t">${miss.length ? "—" : f(rn[i]) || "0"}</td></tr>`,
+        `<tr><td>${esc(nm(p, i))}</td><td class="t">${has(p.score) ? (miss.length ? f(mj[i]) : f(R.ptR[i]) || "0") : "未入力"}</td><td>${f(-fb[i])}</td><td>${f(-xb[i])}</td><td>${f(paid[i] + xp[i])}</td><td class="t">${f(R.yenR[i]) || "0"}</td></tr>`,
     )
     .join("");
-  calc.text = miss.length
-    ? "【麻雀精算】最終スコアが未入力の人がいます（" + miss.join("・") + "）"
-    : [
-        "【麻雀精算】レート " + r + "円/千点",
-        ...ps.map((p, i) => `${nm(p, i)}：麻雀 ${syen(mj[i])} ／ 差引 ${syen(rn[i])}`),
-        "― 支払い ―",
-        ...(T.length ? T.map(([f, t, m]) => `${nm(ps[f], f)} → ${nm(ps[t], t)}：${yen(m)}`) : ["なし"]),
-      ].join("\n");
+  calc.text = [
+    "【雀帳 精算】レート スコア1あたり " + r + "pt",
+    "― 麻雀（pt）―",
+    ...ps.map((p, i) => `${nm(p, i)}：${has(p.score) ? fpt(miss.length ? mj[i] : R.ptR[i]) : "未入力"}`),
+    "― 場代など（円）―",
+    ...ps.map((p, i) => `${nm(p, i)}：${fyen(R.yenR[i])}`),
+    "― 誰が誰に ―",
+    ...(L.length ? L.map((x) => `${nm(ps[x.f], x.f)} → ${nm(ps[x.t], x.t)}：${x.text}`) : ["なし"]),
+    ...(miss.length ? ["（最終スコアが未入力の人がいるため、麻雀の pt は未計算：" + miss.join("・") + "）"] : []),
+  ].join("\n");
   save();
 }

@@ -102,3 +102,25 @@ begin
     alter publication supabase_realtime add table public.mj_cells;
   end if;
 end $$;
+
+-- ===== 実績（IDにひもづけた記録） =====
+-- ID：自分で決める。半角英小文字・数字・ - _ の3〜20文字（アプリ側で小文字にそろえる）
+create table if not exists public.mj_users (
+  id         text primary key check (id ~ '^[a-z0-9_-]{3,20}$'),
+  created_at timestamptz not null default now()
+);
+-- どの卓に、どのプレイヤーとして参加したか（1つの卓につき1件）
+create table if not exists public.mj_links (
+  user_id   text   not null references public.mj_users(id) on delete cascade,
+  room_id   bigint not null references public.mj_rooms(id) on delete cascade,
+  player_id text   not null,
+  linked_at timestamptz not null default now(),
+  primary key (user_id, room_id)
+);
+create index if not exists mj_links_user_idx on public.mj_links (user_id, linked_at);
+alter table public.mj_users enable row level security;
+alter table public.mj_links enable row level security;
+drop policy if exists "anon all mj_users" on public.mj_users;
+drop policy if exists "anon all mj_links" on public.mj_links;
+create policy "anon all mj_users" on public.mj_users for all using (true) with check (true);
+create policy "anon all mj_links" on public.mj_links for all using (true) with check (true);

@@ -15,17 +15,18 @@
 <meta name="apple-mobile-web-app-title" content="雀帳">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261130e">
+<link rel="stylesheet" href="style.css?v=20261130f">
 </head>
 <body>
 <header><div class="in"><h1>雀帳</h1><span class="hacts"><button class="btn sm" id="a2hsTop" hidden>📲 ホームに追加</button><button class="btn sm" id="reset2">リセット</button></span></div></header>
-<div class="roombar" id="roombar" hidden><div class="in"><span>卓 <b id="roomno"></b></span><span class="sync" id="sync"></span><p class="rotip" id="rotip" hidden>🔒 最終更新から24時間たったため、閲覧のみです</p><span class="rb-acts"><button class="btn sm" id="histbtn">履歴</button><button class="btn sm" id="share">URLをコピー</button><button class="btn sm" id="leave">退出</button></span></div></div>
+<div class="roombar" id="roombar" hidden><div class="in"><span>卓 <b id="roomno"></b></span><span class="sync" id="sync"></span><p class="rotip" id="rotip" hidden>🔒 最終更新から24時間たったため、閲覧のみです</p><span class="rb-acts"><button class="btn sm" id="linkbtn">📌 実績に記録</button><button class="btn sm" id="histbtn">履歴</button><button class="btn sm" id="share">URLをコピー</button><button class="btn sm" id="leave">退出</button></span></div></div>
 <nav class="tabs" id="tabs" hidden><div class="in"><button class="tab" data-mode="games">スコア記録</button><button class="tab" data-mode="seisan">精算</button></div></nav>
 <div class="modal" id="hist" hidden><div class="mbox">
   <h2>変更履歴<button class="btn sm" id="histclose">閉じる</button></h2>
   <p class="hint" style="margin:0 0 6px">この卓の変更は自動で記録されています。「この時点に戻す」で、その時刻の内容に戻せます（戻した操作も記録されるので、やり直せます）。</p>
   <div id="histlist"></div>
 </div></div>
+<div class="modal" id="rec" hidden><div class="mbox" id="recb" role="dialog" aria-modal="true"></div></div>
 <div class="modal" id="tm" hidden><div class="mbox" id="tmb" role="dialog" aria-modal="true"></div></div>
 <div class="modal dlgm" id="dlg" hidden><div class="mbox dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
   <h2 id="dlgT"></h2><p id="dlgM"></p>
@@ -44,6 +45,11 @@
   <section class="card">
     <h2>部屋IDで参加<small>6桁</small></h2>
     <div class="row" style="grid-template-columns:minmax(0,1fr) auto"><input id="joinno" class="num" inputmode="numeric" maxlength="6" placeholder="123456" aria-label="部屋ID（6桁）"><button class="btn" id="join">参加</button></div>
+  </section>
+  <section class="card" id="reccard">
+    <h2>今までの実績</h2>
+    <p class="hint" id="recme" style="margin:0 0 10px"></p>
+    <button class="btn" id="recbtn">📊 今までの実績を見る</button>
   </section>
   <section class="card" id="a2hs" hidden>
     <h2>ホーム画面に追加</h2>
@@ -81,11 +87,11 @@
     <div id="members"></div>
   </section>
   <section class="card">
-    <h2><span class="n">2</span>レート</h2>
+    <h2><span class="n">2</span>レート<small>スコア1あたりのpt</small></h2>
     <div class="chips">
       <button class="btn" data-rate="3">点3</button>
       <button class="btn" data-rate="5">点5</button>
-      <div class="rate-c"><button class="btn" data-rate="c">任意</button><input id="custom" inputmode="decimal" aria-label="レート（1,000点あたりの円）"><span>円</span></div>
+      <div class="rate-c"><button class="btn" data-rate="c">任意</button><input id="custom" inputmode="decimal" aria-label="レート（スコア1あたりのpt）"><span>pt</span></div>
     </div>
     <p class="hint" id="ratehint"></p>
   </section>
@@ -110,24 +116,25 @@
   </section>
 </div>
 <section class="card res" id="result">
-  <h2>精算結果</h2>
+  <h2>精算結果<small>麻雀は pt、場代・個別費用は円で別々に計算</small></h2>
   <div class="chips" style="font-size:14px">端数<button class="btn sm" data-unit="1">1円</button><button class="btn sm" data-unit="10">10円</button><button class="btn sm" data-unit="100">100円</button></div>
   <div id="transfers"></div>
   <div id="rwarn"></div>
-  <div class="scroll"><table class="stack"><thead><tr><th>名前</th><th>麻雀</th><th>場代</th><th>個別</th><th>立替</th><th>差引</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>名前</th><th>麻雀(pt)</th><th>場代(円)</th><th>個別(円)</th><th>立替(円)</th><th>円の差引</th></tr></thead><tbody id="tbody"></tbody></table></div>
   <div class="acts"><button class="btn" id="copy">結果をコピー</button><button class="btn" id="reset">リセット</button></div>
   <p class="note" id="cmsg"></p>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <!-- アプリの処理（読み込み順が大事。更新したら ?v= の値を変えて、スマホに残った古いファイルを使わせない） -->
-<script src="js/core.js?v=20261130e"></script>
-<script src="js/ui.js?v=20261130e"></script>
-<script src="js/seisan.js?v=20261130e"></script>
-<script src="js/scores.js?v=20261130e"></script>
-<script src="js/sync.js?v=20261130e"></script>
-<script src="js/history.js?v=20261130e"></script>
-<script src="js/tools.js?v=20261130e"></script>
-<script src="js/main.js?v=20261130e"></script>
+<script src="js/core.js?v=20261130f"></script>
+<script src="js/ui.js?v=20261130f"></script>
+<script src="js/seisan.js?v=20261130f"></script>
+<script src="js/scores.js?v=20261130f"></script>
+<script src="js/sync.js?v=20261130f"></script>
+<script src="js/history.js?v=20261130f"></script>
+<script src="js/records.js?v=20261130f"></script>
+<script src="js/tools.js?v=20261130f"></script>
+<script src="js/main.js?v=20261130f"></script>
 </body>
 </html>
