@@ -123,13 +123,13 @@ function a2hsSteps() {
   const ua = UA,
     ios = isIOS;
   if (ios && !/CriOS|FxiOS|EdgiOS/.test(ua))
-    return "1. 画面の下（または上）にある共有ボタン（四角から↑が出ているマーク）を押す\n2. メニューを下にスクロールして「ホーム画面に追加」を押す\n3. 右上の「追加」を押す";
+    return "1. 画面右下の「…」ボタンを押す\n2. 「共有」を押す\n3. メニューを下にスクロールして「ホーム画面に追加」を押す\n4. 「Webアプリとして開く」をオンにして、右上の「追加」を押す\n\n※ 画面の下に共有ボタン（四角から↑が出ているマーク）が出ている場合は、それを押して3.へ\n※「ホーム画面に追加」が見つからないときは、メニューの一番下の「アクションを編集」から追加できます";
   if (ios)
     return "1. アドレスバーの横にある共有ボタン（四角から↑が出ているマーク）を押す\n2. 「ホーム画面に追加」を押す\n3. 右上の「追加」を押す\n\n※ うまくいかないときは Safari で開いてから追加してください";
   return "1. 右上の「︙」（メニュー）を押す\n2. 「ホーム画面に追加」または「アプリをインストール」を押す\n3. 「追加」または「インストール」を押す";
 }
 function openA2hs() {
-  const note = "\n\nホーム画面から開くと、この最初の画面から始まります。卓には部屋IDかURLで入ってください。";
+  const note = "\n\nホーム画面のアイコンから開くと、最初の画面から始まります（前回の卓が24時間以内なら「続きから開く」が出ます）。";
   if (installPrompt)
     return ask("このアプリをホーム画面に追加します。" + note, {
       title: "ホーム画面に追加",
@@ -144,5 +144,34 @@ function openA2hs() {
     });
   ask(a2hsSteps() + note, { title: "ホーム画面に追加する方法", ok: "閉じる", alert: true });
 }
-$("#a2hs").hidden = !isMobile || isStandalone();
+// 最初の画面のカードと、画面上部のボタン（どの画面からでも押せる）
+$("#a2hs").hidden = $("#a2hsTop").hidden = !isMobile || isStandalone();
 $("#a2hsbtn").addEventListener("click", openA2hs);
+$("#a2hsTop").addEventListener("click", openA2hs);
+
+// 文字をコピー（使えないブラウザでは、選択してコピーする方法に切り替える）
+async function copyText(t) {
+  try {
+    await navigator.clipboard.writeText(t);
+    return true;
+  } catch (e) {
+    const a = document.createElement("textarea");
+    a.value = t;
+    document.body.appendChild(a);
+    a.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (x) {}
+    a.remove();
+    return ok;
+  }
+}
+// アプリ（最初の画面）のURL。ホーム画面から開いていてアドレスバーがなくても正しいURLを作る
+const appUrl = () => location.origin + location.pathname;
+$("#applink").addEventListener("click", async (e) => {
+  const b = e.currentTarget,
+    ok = await copyText(appUrl());
+  b.textContent = ok ? "✓ リンクをコピーしました" : "コピーできませんでした：" + appUrl();
+  setTimeout(() => (b.textContent = "🔗 このアプリのリンクをコピー"), 2500);
+});

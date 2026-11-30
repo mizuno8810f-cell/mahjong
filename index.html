@@ -15,10 +15,10 @@
 <meta name="apple-mobile-web-app-title" content="雀帳">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261130d">
+<link rel="stylesheet" href="style.css?v=20261130e">
 </head>
 <body>
-<header><div class="in"><h1>雀帳</h1><button class="btn sm" id="reset2">リセット</button></div></header>
+<header><div class="in"><h1>雀帳</h1><span class="hacts"><button class="btn sm" id="a2hsTop" hidden>📲 ホームに追加</button><button class="btn sm" id="reset2">リセット</button></span></div></header>
 <div class="roombar" id="roombar" hidden><div class="in"><span>卓 <b id="roomno"></b></span><span class="sync" id="sync"></span><p class="rotip" id="rotip" hidden>🔒 最終更新から24時間たったため、閲覧のみです</p><span class="rb-acts"><button class="btn sm" id="histbtn">履歴</button><button class="btn sm" id="share">URLをコピー</button><button class="btn sm" id="leave">退出</button></span></div></div>
 <nav class="tabs" id="tabs" hidden><div class="in"><button class="tab" data-mode="games">スコア記録</button><button class="tab" data-mode="seisan">精算</button></div></nav>
 <div class="modal" id="hist" hidden><div class="mbox">
@@ -32,6 +32,10 @@
   <div class="acts"><button class="btn" id="dlgNo">キャンセル</button><button class="btn pri" id="dlgOk">OK</button></div>
 </div></div>
 <main class="wrap" id="m-home">
+  <section class="card" id="resume" hidden>
+    <h2>前回の卓</h2>
+    <div class="rsum"><span>卓 <b id="resumeNo" style="font-size:20px"></b></span><button class="btn pri" id="resumeBtn">続きから開く</button></div>
+  </section>
   <section class="card">
     <h2>新しい卓を作る</h2>
     <p class="hint" style="margin:0 0 10px">6桁の部屋IDがランダムに発行されます。「URLをコピー」でメンバーに送ると、開くだけで同じ卓に入れます。最後の更新から24時間たった卓は閲覧のみになります。</p>
@@ -47,6 +51,7 @@
     <button class="btn" id="a2hsbtn">📲 ホーム画面に追加する</button>
   </section>
   <p class="note warn" id="homemsg"></p>
+  <p style="text-align:center;margin:0"><button class="btn sm" id="applink">🔗 このアプリのリンクをコピー</button></p>
 </main>
 <main class="wrap" id="m-games" hidden>
   <section class="card">
@@ -116,13 +121,13 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <!-- アプリの処理（読み込み順が大事。更新したら ?v= の値を変えて、スマホに残った古いファイルを使わせない） -->
-<script src="js/core.js?v=20261130d"></script>
-<script src="js/ui.js?v=20261130d"></script>
-<script src="js/seisan.js?v=20261130d"></script>
-<script src="js/scores.js?v=20261130d"></script>
-<script src="js/sync.js?v=20261130d"></script>
-<script src="js/history.js?v=20261130d"></script>
-<script src="js/tools.js?v=20261130d"></script>
-<script src="js/main.js?v=20261130d"></script>
+<script src="js/core.js?v=20261130e"></script>
+<script src="js/ui.js?v=20261130e"></script>
+<script src="js/seisan.js?v=20261130e"></script>
+<script src="js/scores.js?v=20261130e"></script>
+<script src="js/sync.js?v=20261130e"></script>
+<script src="js/history.js?v=20261130e"></script>
+<script src="js/tools.js?v=20261130e"></script>
+<script src="js/main.js?v=20261130e"></script>
 </body>
 </html>

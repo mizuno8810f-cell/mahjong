@@ -505,6 +505,9 @@ async function enter(no) {
   }
   homeMsg("");
   room = no;
+  try {
+    localStorage.setItem("mj-last", JSON.stringify({ no })); // 最初の画面の「前回の卓」用
+  } catch (e) {}
   synced = {};
   srv = {};
   pend = {};
@@ -620,6 +623,34 @@ function route() {
   rq = rq.then(doRoute, doRoute);
   return rq;
 }
+// 最初の画面の「前回の卓」：最終更新から24時間以内（閲覧のみになっていない）の卓だけ出す
+async function checkResume() {
+  const el = $("#resume");
+  el.hidden = true;
+  let last = null;
+  try {
+    last = JSON.parse(localStorage.getItem("mj-last"));
+  } catch (e) {}
+  if (!last || !last.no || !sb) return;
+  try {
+    const [r, c] = await Promise.all([
+      sb.from("mj_rooms").select("created_at").eq("id", last.no).maybeSingle(),
+      sb.from("mj_cells").select("updated_at").eq("room_id", last.no).order("updated_at", { ascending: false }).limit(1),
+    ]);
+    if (r.error || c.error) return;
+    const t = r.data ? Math.max(Date.parse(r.data.created_at) || 0, Date.parse(c.data?.[0]?.updated_at) || 0) : 0;
+    if (!r.data || Date.now() - t > RO_MS) {
+      localStorage.removeItem("mj-last"); // なくなった卓・閲覧のみになった卓は出さない
+      return;
+    }
+    if (room) return;
+    $("#resumeNo").textContent = pad(last.no);
+    el.hidden = false;
+  } catch (e) {}
+}
+$("#resumeBtn").addEventListener("click", () => {
+  location.hash = "#" + $("#resumeNo").textContent;
+});
 async function doRoute() {
   const m = location.hash.match(/^#(\d{1,10})$/),
     no = m ? +m[1] : 0;
@@ -628,6 +659,7 @@ async function doRoute() {
     await enter(no);
   } else if (!no && room) await leave();
   rMode();
+  if (!room) checkResume();
 }
 window.addEventListener("hashchange", route);
 // つながったとき・スリープから戻ったとき：ためていた変更を送り、取りこぼした変更を読み直す
@@ -684,12 +716,7 @@ $("#joinno").addEventListener("keydown", (e) => {
 $("#leave").addEventListener("click", () => {
   location.hash = "";
 });
-$("#share").addEventListener("click", () => {
-  const t = location.href;
-  const ok = () => setSync("URLをコピーしました");
-  try {
-    navigator.clipboard.writeText(t).then(ok, () => setSync(t));
-  } catch (e) {
-    setSync(t);
-  }
+$("#share").addEventListener("click", async () => {
+  const t = appUrl() + "#" + pad(room);
+  setSync((await copyText(t)) ? "URLをコピーしました" : t);
 });

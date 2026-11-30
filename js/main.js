@@ -354,5 +354,12 @@ document.addEventListener("click", (e) => {
 });
 
 // 起動
+// ホーム画面のアイコンから開いたときは、保存されたURLに卓番号が付いていても最初の画面から始める
+// （前回の卓が24時間以内なら、最初の画面に「続きから開く」を出す）
+try {
+  if (isStandalone() && !sessionStorage.getItem("mj-launched") && location.hash)
+    history.replaceState(null, "", location.pathname + location.search);
+  sessionStorage.setItem("mj-launched", "1");
+} catch (e) {}
 rMode();
 route();

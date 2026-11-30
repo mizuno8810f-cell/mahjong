@@ -874,6 +874,10 @@ main[hidden] {
   grid-template-columns: minmax(0, 1fr);
   max-width: 560px;
 }
+.hacts {
+  display: flex;
+  gap: 6px;
+}
 #a2hsbtn {
   background: var(--acc2);
   color: var(--accT);
