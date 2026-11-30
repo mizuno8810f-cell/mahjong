@@ -874,6 +874,11 @@ main[hidden] {
   grid-template-columns: minmax(0, 1fr);
   max-width: 560px;
 }
+#a2hsbtn {
+  background: var(--acc2);
+  color: var(--accT);
+  width: 100%;
+}
 #create {
   background: var(--acc);
   color: #fff;

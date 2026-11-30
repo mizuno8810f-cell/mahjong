@@ -102,3 +102,45 @@ function fb(t) {
   a.remove();
   $("#cmsg").textContent = ok ? "コピーしました" : "コピーできませんでした。表を長押しで選択してください";
 }
+
+// ===== ホーム画面に追加 =====
+// すでにホーム画面から開いている（アプリとして起動している）ときは案内を出さない
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let installPrompt = null; // Android の Chrome などで使える「インストール」の呼び出し
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  $("#a2hs").hidden = true;
+});
+function a2hsSteps() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (ios && !/CriOS|FxiOS|EdgiOS/.test(ua))
+    return "1. 画面の下（または上）にある共有ボタン（四角から↑が出ているマーク）を押す\n2. メニューを下にスクロールして「ホーム画面に追加」を押す\n3. 右上の「追加」を押す";
+  if (ios)
+    return "1. アドレスバーの横にある共有ボタン（四角から↑が出ているマーク）を押す\n2. 「ホーム画面に追加」を押す\n3. 右上の「追加」を押す\n\n※ うまくいかないときは Safari で開いてから追加してください";
+  if (/Android/.test(ua))
+    return "1. 右上の「︙」（メニュー）を押す\n2. 「ホーム画面に追加」または「アプリをインストール」を押す\n3. 「追加」または「インストール」を押す";
+  return "スマホで開くと、ホーム画面に追加できます。\n\nパソコンの Chrome なら、アドレスバーの右端にあるインストールのマーク、またはメニューの「キャスト、保存、共有」→「ページをアプリとしてインストール」から追加できます。";
+}
+function openA2hs() {
+  const note = "\n\nホーム画面から開くと、この最初の画面から始まります。卓には部屋IDかURLで入ってください。";
+  if (installPrompt)
+    return ask("このアプリをホーム画面に追加します。" + note, {
+      title: "ホーム画面に追加",
+      ok: "追加する",
+      onOk: async () => {
+        installPrompt.prompt();
+        try {
+          await installPrompt.userChoice;
+        } catch (e) {}
+        installPrompt = null;
+      },
+    });
+  ask(a2hsSteps() + note, { title: "ホーム画面に追加する方法", ok: "閉じる", alert: true });
+}
+$("#a2hs").hidden = isStandalone();
+$("#a2hsbtn").addEventListener("click", openA2hs);

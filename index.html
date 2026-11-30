@@ -3,12 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>麻雀精算</title>
+<title>雀帳</title>
+<meta name="description" content="麻雀のスコア記録と精算を、みんなで同じ画面で。">
+<meta name="theme-color" content="#f5a800">
+<!-- ホーム画面に追加したときの名前・アイコン -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="雀帳">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261130b">
+<link rel="stylesheet" href="style.css?v=20261130c">
 </head>
 <body>
-<header><div class="in"><h1>麻雀精算</h1><button class="btn sm" id="reset2">リセット</button></div></header>
+<header><div class="in"><h1>雀帳</h1><button class="btn sm" id="reset2">リセット</button></div></header>
 <div class="roombar" id="roombar" hidden><div class="in"><span>卓 <b id="roomno"></b></span><span class="sync" id="sync"></span><p class="rotip" id="rotip" hidden>🔒 最終更新から24時間たったため、閲覧のみです</p><span class="rb-acts"><button class="btn sm" id="histbtn">履歴</button><button class="btn sm" id="share">URLをコピー</button><button class="btn sm" id="leave">退出</button></span></div></div>
 <nav class="tabs" id="tabs" hidden><div class="in"><button class="tab" data-mode="games">スコア記録</button><button class="tab" data-mode="seisan">精算</button></div></nav>
 <div class="modal" id="hist" hidden><div class="mbox">
@@ -30,6 +40,11 @@
   <section class="card">
     <h2>部屋IDで参加<small>6桁</small></h2>
     <div class="row" style="grid-template-columns:minmax(0,1fr) auto"><input id="joinno" class="num" inputmode="numeric" maxlength="6" placeholder="123456" aria-label="部屋ID（6桁）"><button class="btn" id="join">参加</button></div>
+  </section>
+  <section class="card" id="a2hs" hidden>
+    <h2>ホーム画面に追加</h2>
+    <p class="hint" style="margin:0 0 10px">ホーム画面に追加すると、アプリのようにワンタップで開けます。</p>
+    <button class="btn" id="a2hsbtn">📲 ホーム画面に追加する</button>
   </section>
   <p class="note warn" id="homemsg"></p>
 </main>
@@ -101,13 +116,13 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <!-- アプリの処理（読み込み順が大事。更新したら ?v= の値を変えて、スマホに残った古いファイルを使わせない） -->
-<script src="js/core.js?v=20261130b"></script>
-<script src="js/ui.js?v=20261130b"></script>
-<script src="js/seisan.js?v=20261130b"></script>
-<script src="js/scores.js?v=20261130b"></script>
-<script src="js/sync.js?v=20261130b"></script>
-<script src="js/history.js?v=20261130b"></script>
-<script src="js/tools.js?v=20261130b"></script>
-<script src="js/main.js?v=20261130b"></script>
+<script src="js/core.js?v=20261130c"></script>
+<script src="js/ui.js?v=20261130c"></script>
+<script src="js/seisan.js?v=20261130c"></script>
+<script src="js/scores.js?v=20261130c"></script>
+<script src="js/sync.js?v=20261130c"></script>
+<script src="js/history.js?v=20261130c"></script>
+<script src="js/tools.js?v=20261130c"></script>
+<script src="js/main.js?v=20261130c"></script>
 </body>
 </html>
