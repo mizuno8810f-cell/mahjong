@@ -1080,7 +1080,7 @@ main[hidden] {
   grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 6px 12px;
   border-radius: 12px;
   background: var(--chip);
 }
@@ -1100,7 +1100,7 @@ main[hidden] {
   white-space: nowrap;
 }
 .ptrow b {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -1137,4 +1137,39 @@ main[hidden] {
   cursor: pointer;
   font-size: 13px;
   color: var(--mute);
+}
+
+/* 場代など：各人の受け取り／支払い */
+.ynets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.ynet {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: var(--chip);
+  font-size: 14px;
+}
+.ynet .who {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ynet b {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ynet b.p {
+  color: var(--pos);
+}
+.ynet b.m {
+  color: var(--red);
 }
