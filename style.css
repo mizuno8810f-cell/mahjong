@@ -1245,6 +1245,14 @@ main[hidden] {
   justify-content: center;
   pointer-events: none;
 }
+/* 電卓：キーを続けて押しても Safari のダブルタップ拡大・文字選択・長押しメニューが出ないように */
+#cpad,
+#cpad * {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 #cpad[hidden] {
   display: none;
 }
