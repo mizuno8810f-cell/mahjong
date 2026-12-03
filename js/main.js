@@ -29,9 +29,44 @@ function all() {
   rPay();
 }
 
+// 数字の欄：全角を半角にし、数字・カンマ・小数点（1つ目だけ）以外は入れない（「1e5」「1.2.3」を防ぐ）。
+// スコアの欄は先頭の＋・−を符号ボタンに移し、その符号（1・-1。なければ0）を返す。日本語入力の変換中は触らない
+const NUMK = ["gv", "score", "paid", "weight", "iamt"];
+function cleanNum(el, signed) {
+  const o = el.value,
+    m = signed ? o.match(/^\s*([-−ー－+＋])/) : null,
+    cut = m ? m[0].length : 0,
+    fix = (s) => {
+      let d = false;
+      return z2h(s)
+        .replace(/[^\d.,]/g, "")
+        .replace(/\./g, () => (d ? "" : ((d = true), ".")));
+    },
+    v = fix(o.slice(cut));
+  if (v !== o) {
+    let p = o.length;
+    try {
+      p = el.selectionStart;
+    } catch (x) {}
+    el.value = v;
+    try {
+      const n = fix(o.slice(cut, Math.max(cut, p))).length;
+      el.setSelectionRange(n, n);
+    } catch (x) {}
+  }
+  return m ? (/[+＋]/.test(m[1]) ? 1 : -1) : 0;
+}
+document.addEventListener("compositionend", (e) => {
+  const el = e.target;
+  if (el.id === "custom" || el.id === "fee" || NUMK.includes(el.dataset.k))
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+});
 document.addEventListener("input", (e) => {
   const el = e.target,
     k = el.dataset.k;
+  let sg = 0;
+  if (!e.isComposing && (el.id === "custom" || el.id === "fee" || NUMK.includes(k)))
+    sg = cleanNum(el, k === "gv" || k === "score");
   if (el.id === "custom") {
     S.custom = el.value;
     S.rateMode = "c";
@@ -63,12 +98,11 @@ document.addEventListener("input", (e) => {
     const g = S.games.find((g) => g.id === el.dataset.g);
     if (!g) return;
     const c = gcell(g, el.dataset.id);
-    if (/^[-−ー]/.test(el.value)) {
-      c.sign = -1;
-      el.value = el.value.replace(/^[-−ー]/, "");
+    if (sg) {
+      c.sign = sg;
       const s = el.previousElementSibling;
-      s.className = "gsg m";
-      s.textContent = "−";
+      s.className = "gsg " + (sg > 0 ? "p" : "m");
+      s.textContent = sg > 0 ? "＋" : "−";
     }
     c.v = el.value;
     return calcG();
@@ -84,12 +118,11 @@ document.addEventListener("input", (e) => {
   if (el.dataset.id && !el.dataset.x) {
     const p = S.players[idx(el.dataset.id)];
     if (!p) return;
-    if (k === "score" && /^[-−ー]/.test(el.value)) {
-      p.sign = -1;
-      el.value = el.value.replace(/^[-−ー]/, "");
+    if (k === "score" && sg) {
+      p.sign = sg;
       const s = el.previousElementSibling;
-      s.className = "sign m";
-      s.textContent = "−";
+      s.className = "sign " + (sg > 0 ? "p" : "m");
+      s.textContent = sg > 0 ? "＋" : "−";
     }
     p[k] = el.value;
     if (k === "name") {
@@ -121,6 +154,18 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", (e) => {
   const t = e.target;
+  // 「−0」は「＋0」にそろえる
+  if ((t.dataset.k === "gv" || t.dataset.k === "score") && has(t.value) && num(t.value) === 0) {
+    const g = t.dataset.k === "gv" && S.games.find((x) => x.id === t.dataset.g),
+      o = g ? gcell(g, t.dataset.id) : S.players[idx(t.dataset.id)];
+    if (o && o.sign < 0) {
+      o.sign = 1;
+      const s = t.previousElementSibling;
+      s.className = (g ? "gsg" : "sign") + " p";
+      s.textContent = "＋";
+      g ? calcG() : calc();
+    }
+  }
   if (t.dataset.k === "ipayer") {
     const it = item(t);
     if (it) {
@@ -227,22 +272,36 @@ document.addEventListener("click", (e) => {
   }
   if (b.id === "reset" || b.id === "reset2") {
     if (resetArm) {
-      if (b.id === "reset2" && S.mode === "games") {
-        S.games = [];
-      } else {
-        const o = S;
-        S = fresh();
-        S.players.forEach((p, i) => {
-          if (o.players[i]) p.id = o.players[i].id;
-        });
-        S.games = o.games;
-        S.mode = o.mode;
-        S.rules = o.rules;
-      }
+      // 2回押したあとに、何が消えるかを出して確認する（卓の全員の画面から消えるため）
       resetArm = 0;
       b.textContent = "リセット";
-      $("#cmsg").textContent = "";
-      return all();
+      const games = b.id === "reset2" && S.mode === "games",
+        n = S.games.filter((g) => !rowSt(g).none).length;
+      return ask(
+        games
+          ? `スコア記録の全半荘（${n}半荘分）を消します。\n卓の全員の画面から消えます（履歴からは戻せます）。リセットしますか？`
+          : "精算の入力（名前・最終スコア・レート・場代・立替・個別費用・端数）を消し、人数を4人に戻します。\n卓の全員の画面から消えます（履歴からは戻せます）。リセットしますか？",
+        {
+          title: "リセットの確認",
+          ok: "リセットする",
+          danger: true,
+          onOk: () => {
+            if (games) S.games = [];
+            else {
+              const o = S;
+              S = fresh();
+              S.players.forEach((p, i) => {
+                if (o.players[i]) p.id = o.players[i].id;
+              });
+              S.games = o.games;
+              S.mode = o.mode;
+              S.rules = o.rules;
+            }
+            $("#cmsg").textContent = "";
+            all();
+          },
+        },
+      );
     }
     resetArm = 1;
     b.textContent = "もう一度押すとリセット";

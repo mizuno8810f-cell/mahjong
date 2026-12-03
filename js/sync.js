@@ -305,6 +305,10 @@ function applyPatch(key, v) {
   return true;
 }
 function patch(key, v) {
+  // 入力中の欄は、画面もデータ（S）も書き換えない（入力を終えたときに反映する）。
+  // データだけ書き換えると、あとで表を描き直したときに入力中の欄にほかの人の値が入り、続けて打った数字がつながるため
+  const ae = document.activeElement;
+  if (ae && ae.tagName !== "BUTTON" && editKey(ae) === key) return true;
   const a = key.split(":");
   if (key === "custom" || key === "fee") {
     S[key] = v ?? "";
@@ -417,8 +421,10 @@ function fullApply() {
   try {
     sel = a.selectionStart;
   } catch (e) {}
-  const mode = S.mode;
-  S = unflat(synced);
+  const mode = S.mode,
+    m = { ...synced };
+  if (k) m[k] = flat(S)[k] ?? null; // 入力中の欄は、いま画面にある値のまま
+  S = unflat(m);
   S.mode = mode;
   view = flat(S);
   all();
@@ -533,9 +539,15 @@ async function enter(no) {
     cells = await loadCells(no);
     lastUpd = Date.parse(r.data.created_at) || 0;
   } catch (e) {
-    homeMsg("接続できませんでした：" + (e.message || e));
+    // 電波がないときは、つながったら自動で開き直す（5秒ごとにも試す）
+    if (isNet(e)) {
+      homeMsg(`電波がないため、卓 ${pad(no)} を開けません。つながると自動で開きます`);
+      clearTimeout(retryT);
+      retryT = setTimeout(retryEnter, 5000);
+    } else homeMsg("接続できませんでした：" + (e.message || e));
     return;
   }
+  clearTimeout(retryT);
   homeMsg("");
   room = no;
   try {
@@ -683,8 +695,14 @@ async function checkResume() {
     el.hidden = false;
   } catch (e) {}
 }
+// 卓を開く（URLが同じで画面が切り替わらないとき＝開けなかった卓をもう一度開くときは、開き直す）
+function openNo(no) {
+  const h = "#" + pad(no);
+  if (location.hash === h) retryEnter();
+  else location.hash = h;
+}
 $("#resumeBtn").addEventListener("click", () => {
-  location.hash = "#" + $("#resumeNo").textContent;
+  openNo(+$("#resumeNo").textContent);
 });
 async function doRoute() {
   const m = location.hash.match(/^#(\d{1,10})$/),
@@ -693,10 +711,22 @@ async function doRoute() {
     if (room) await leave();
     await enter(no);
   } else if (!no && room) await leave();
+  if (!no && retryT) {
+    clearTimeout(retryT); // 開けなかった卓から最初の画面に戻ったら、開き直すのをやめる
+    retryT = 0;
+    homeMsg("");
+  }
   rMode();
   if (!room) checkResume();
 }
 window.addEventListener("hashchange", route);
+// 開けなかった卓を開き直す（URLの卓番号はそのまま）
+let retryT = 0;
+function retryEnter() {
+  clearTimeout(retryT);
+  retryT = 0;
+  if (!room && /^#\d{1,10}$/.test(location.hash)) route();
+}
 // つながったとき・スリープから戻ったとき：ためていた変更を送り、取りこぼした変更を読み直す
 async function resync() {
   if (!room || !navigator.onLine) return;
@@ -714,12 +744,12 @@ async function resync() {
     if (ch) fullApply();
   } catch (e) {}
 }
-window.addEventListener("online", resync);
+window.addEventListener("online", () => (room ? resync() : retryEnter()));
 window.addEventListener("offline", () => {
   if (room) setSync("オフライン：つながったら同期します");
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") resync();
+  if (document.visibilityState === "visible") room ? resync() : retryEnter();
 });
 setInterval(() => {
   if (room && navigator.onLine && !ro && !sending && Object.keys(pend).length) flush();
@@ -742,7 +772,7 @@ $("#create").addEventListener("click", async () => {
 const join = () => {
   const v = $("#joinno").value.replace(/\D/g, "");
   if (!+v) return homeMsg("部屋IDを入力してください");
-  location.hash = "#" + pad(+v);
+  openNo(+v);
 };
 $("#join").addEventListener("click", join);
 $("#joinno").addEventListener("keydown", (e) => {

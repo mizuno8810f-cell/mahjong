@@ -48,9 +48,12 @@ const esc = (v) =>
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
+// 全角の数字・記号を半角にする（PC・外付けキーボード・貼り付けで全角が入っても計算できるように）
+const z2h = (s) => String(s ?? "").replace(/[０-９．＋－，]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+// 数字として読めるものだけ数値にする（「1e5」「1.2.3」のような値は 0）
 const num = (v) => {
-  const x = parseFloat(String(v ?? "").replace(/[,，\s]/g, ""));
-  return isFinite(x) ? x : 0;
+  const s = z2h(v).replace(/[,\s]/g, "");
+  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s) ? +s : 0;
 };
 const nm = (p, i) => p.name.trim() || "P" + (i + 1);
 const yen = (v) => "¥" + Math.round(Math.abs(v)).toLocaleString("ja-JP");
