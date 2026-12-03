@@ -57,7 +57,8 @@ let room = null,
   editing = {},
   ptimer = 0,
   applyT = 0,
-  sending = false;
+  sending = false,
+  offl = false; // オフラインで開いている（DBとつながっていない。入力は端末にためておく）
 // 値の比較（DBの jsonb はキーの並び順が変わるので、並べ替えてから比べる）
 const canon = (v) =>
   JSON.stringify(v ?? null, (k, x) =>
@@ -85,6 +86,25 @@ const keepPend = () => {
       : localStorage.removeItem(PKEY());
   } catch (e) {}
 };
+// 卓のDBの値の控え（端末の localStorage、最近開いた5卓まで）。電波がないときに「オフラインで開く」ための元データ
+const CKEY = "mj-cache";
+let cacheT = 0;
+function keepCache() {
+  clearTimeout(cacheT);
+  cacheT = setTimeout(() => {
+    if (!room) return;
+    try {
+      const c = JSON.parse(localStorage.getItem(CKEY)) || {};
+      c[room] = { srv, lastUpd, at: Date.now() };
+      Object.keys(c)
+        .sort((a, b) => c[b].at - c[a].at)
+        .slice(5)
+        .forEach((k) => delete c[k]);
+      localStorage.setItem(CKEY, JSON.stringify(c));
+    } catch (e) {}
+  }, 1000);
+}
+const OFF_MSG = "オフラインで開いています：入力はこの端末にためて、つながったら同期します";
 const isNet = (err) =>
   !navigator.onLine || /fetch|network|Load failed|abort/i.test(String(err && (err.message || err)));
 // 状態 S ⇔ 項目ごとの {key: value}
@@ -175,8 +195,8 @@ function push() {
   const mark = (k, v) => {
     synced[k] = v;
     if (pend[k]) pend[k].v = v;
-    else pend[k] = { v, base: srv[k] ?? null, off: !navigator.onLine };
-    if (!navigator.onLine) pend[k].off = true;
+    else pend[k] = { v, base: srv[k] ?? null, off: !navigator.onLine || offl };
+    if (!navigator.onLine || offl) pend[k].off = true;
     n++;
   };
   for (const k in m) if (!eq(m[k], view[k])) mark(k, m[k] ?? null);
@@ -186,12 +206,12 @@ function push() {
     keepPend();
     clearTimeout(ptimer);
     ptimer = setTimeout(flush, 250);
-    setSync(navigator.onLine ? "保存中…" : "オフライン：つながったら同期します");
+    setSync(offl ? OFF_MSG : navigator.onLine ? "保存中…" : "オフライン：つながったら同期します");
   }
 }
 async function flush() {
   ptimer = 0;
-  if (!room) return;
+  if (!room || offl) return; // オフラインで開いている間は送らない（つながったら goOnline で送る）
   if (sending) {
     ptimer = setTimeout(flush, 250);
     return;
@@ -267,6 +287,7 @@ async function flush() {
   keepPend();
   if (room !== r) return;
   if (!err) lastUpd = Date.now();
+  keepCache();
   let lt = false;
   for (const k in late)
     if (!(k in pend)) {
@@ -401,6 +422,7 @@ function onRemote(key, v, at) {
   v = fixType(key, v);
   lastUpd = Date.now();
   srv[key] = v ?? null;
+  keepCache();
   // 自分の送信待ち・送信中の項目に届いた値は取っておき、送信が終わってから反映する
   if (staleMine(key, at)) return; // 自分の古い保存の知らせ
   if (key in pend) {
@@ -527,7 +549,7 @@ async function enter(no) {
     return;
   }
   homeMsg("接続中…");
-  let cells;
+  let cells = null;
   try {
     const r = await sb.from("mj_rooms").select("id,created_at").eq("id", no).maybeSingle();
     if (r.error) throw r.error;
@@ -539,17 +561,21 @@ async function enter(no) {
     cells = await loadCells(no);
     lastUpd = Date.parse(r.data.created_at) || 0;
   } catch (e) {
-    // 電波がないときは、つながったら自動で開き直す（5秒ごとにも試す）
-    if (isNet(e)) {
-      homeMsg(`電波がないため、卓 ${pad(no)} を開けません。つながると自動で開きます`);
-      clearTimeout(retryT);
-      retryT = setTimeout(retryEnter, 5000);
-    } else homeMsg("接続できませんでした：" + (e.message || e));
-    return;
+    if (!isNet(e)) return homeMsg("接続できませんでした：" + (e.message || e));
+    // 電波がないとき：開き直すか、オフラインで開くかを選んでもらう（つながったら自動で開き直す）
+    homeMsg(`電波がないため、卓 ${pad(no)} を開けません`);
+    offDlg = true;
+    const off = await ask(
+      `電波がないため、卓 ${pad(no)} を開けません。\n\nオフラインで開くと、この端末で入力しておけます。つながったら自動で同期します（ほかの人が同じ欄を先に入れていたら、ほかの人の値を優先します）。\nこの端末で前に開いた卓なら、そのときの内容から続けられます。`,
+      { title: "電波がありません", ok: "オフラインで開く", cancel: "開き直す" },
+    );
+    offDlg = false;
+    if (location.hash !== "#" + pad(no) || room) return;
+    if (!off) return enter(no);
   }
-  clearTimeout(retryT);
   homeMsg("");
   room = no;
+  offl = !cells;
   try {
     localStorage.setItem("mj-last", JSON.stringify({ no })); // 最初の画面の「前回の卓」用
   } catch (e) {}
@@ -557,11 +583,22 @@ async function enter(no) {
   srv = {};
   pend = {};
   late = {};
-  cells.forEach((x) => {
-    srv[x.key] = x.value;
-    synced[x.key] = x.value;
-    lastUpd = Math.max(lastUpd, Date.parse(x.updated_at) || 0);
-  });
+  if (cells)
+    cells.forEach((x) => {
+      srv[x.key] = x.value;
+      lastUpd = Math.max(lastUpd, Date.parse(x.updated_at) || 0);
+    });
+  else {
+    // オフライン：この端末に控えがあればその内容から（なければ空の卓から）
+    let c = null;
+    try {
+      c = (JSON.parse(localStorage.getItem(CKEY)) || {})[no];
+    } catch (e) {}
+    srv = (c && c.srv) || {};
+    lastUpd = (c && c.lastUpd) || Date.now();
+  }
+  const known = Object.keys(srv).length;
+  for (const k in srv) synced[k] = srv[k];
   ro = Date.now() - lastUpd > RO_MS;
   // 前回送れなかった変更（端末に保存）を画面に戻し、つながっているので送る（閲覧のみの卓なら捨てる）
   try {
@@ -580,10 +617,14 @@ async function enter(no) {
     synced[k] = pend[k].v;
   }
   const mode = S.mode;
-  S = cells.length || Object.keys(pend).length ? unflat(synced) : fresh();
+  S = known || Object.keys(pend).length ? unflat(synced) : fresh();
   S.mode = mode;
-  view = cells.length || Object.keys(pend).length ? flat(S) : {}; // 新しい卓は全部を送る
-  openChan(no);
+  view = known || Object.keys(pend).length ? flat(S) : {}; // 新しい卓は全部を送る
+  if (offl) setSync(OFF_MSG);
+  else {
+    openChan(no);
+    keepCache();
+  }
   all();
   applyRO();
   if (roDropped)
@@ -652,6 +693,7 @@ async function leave() {
   }
   room = null;
   ro = false;
+  offl = false;
   lastUpd = 0;
   editing = {};
   synced = {};
@@ -711,25 +753,64 @@ async function doRoute() {
     if (room) await leave();
     await enter(no);
   } else if (!no && room) await leave();
-  if (!no && retryT) {
-    clearTimeout(retryT); // 開けなかった卓から最初の画面に戻ったら、開き直すのをやめる
-    retryT = 0;
-    homeMsg("");
-  }
   rMode();
   if (!room) checkResume();
 }
 window.addEventListener("hashchange", route);
 // 開けなかった卓を開き直す（URLの卓番号はそのまま）
-let retryT = 0;
+// 開けなかった卓を開き直す（URLの卓番号はそのまま）。「電波がありません」を出している間なら「開き直す」と同じ
+let offDlg = false;
 function retryEnter() {
-  clearTimeout(retryT);
-  retryT = 0;
-  if (!room && /^#\d{1,10}$/.test(location.hash)) route();
+  if (offDlg) $("#dlgNo").click();
+  else if (!room && /^#\d{1,10}$/.test(location.hash)) route();
+}
+// オフラインで開いている卓を、つながったらDBとつなぐ：読み直して、ためていた変更を送り（mj_put_if）、リアルタイム接続を始める
+let goingOn = false;
+async function goOnline() {
+  if (!offl || !room || goingOn || !navigator.onLine) return;
+  goingOn = true;
+  const no = room;
+  try {
+    const r = await sb.from("mj_rooms").select("id,created_at").eq("id", no).maybeSingle();
+    if (r.error) throw r.error;
+    if (room !== no || !offl) return;
+    if (!r.data) return setSync(`⚠ 部屋ID ${pad(no)} は見つかりません。この端末の入力は送れません`);
+    const cells = await loadCells(no);
+    if (room !== no || !offl) return;
+    offl = false;
+    srv = {};
+    lastUpd = Date.parse(r.data.created_at) || 0;
+    cells.forEach((x) => {
+      srv[x.key] = x.value;
+      lastUpd = Math.max(lastUpd, Date.parse(x.updated_at) || 0);
+    });
+    synced = { ...srv };
+    let roDropped = 0;
+    if (Date.now() - lastUpd > RO_MS) {
+      ro = true;
+      roDropped = Object.keys(pend).length;
+      pend = {};
+      keepPend();
+    }
+    for (const k in pend) {
+      pend[k].off = true;
+      synced[k] = pend[k].v;
+    }
+    fullApply();
+    applyRO();
+    openChan(no);
+    keepCache();
+    if (roDropped) setSync(`⚠ 閲覧のみの卓のため、送れていなかった変更 ${roDropped} 件は反映しませんでした`);
+    else if (Object.keys(pend).length) flush();
+  } catch (e) {
+  } finally {
+    goingOn = false;
+  }
 }
 // つながったとき・スリープから戻ったとき：ためていた変更を送り、取りこぼした変更を読み直す
 async function resync() {
   if (!room || !navigator.onLine) return;
+  if (offl) return goOnline();
   await flush();
   try {
     const cells = await loadCells(room);
@@ -746,12 +827,13 @@ async function resync() {
 }
 window.addEventListener("online", () => (room ? resync() : retryEnter()));
 window.addEventListener("offline", () => {
-  if (room) setSync("オフライン：つながったら同期します");
+  if (room) setSync(offl ? OFF_MSG : "オフライン：つながったら同期します");
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") room ? resync() : retryEnter();
 });
 setInterval(() => {
+  if (room && offl) goOnline();
   if (room && navigator.onLine && !ro && !sending && Object.keys(pend).length) flush();
 }, 5000);
 $("#create").addEventListener("click", async () => {

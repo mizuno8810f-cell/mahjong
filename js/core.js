@@ -8,7 +8,8 @@ let seq = 0;
 const nid = () => "i" + Date.now().toString(36) + seq++ + Math.random().toString(36).slice(2, 7); // 複数の端末で同時に作ってもぶつからないようにランダムを足す
 const mkP = () => ({ id: nid(), name: "", sign: 1, score: "", paid: "", weight: "1" });
 const fresh = () => ({
-  players: [mkP(), mkP(), mkP(), mkP()],
+  // 最初の4人のIDは決め打ち（卓を開いたことのない端末がオフラインで入力しても、DBの同じ人の欄に入るように）
+  players: [1, 2, 3, 4].map((i) => ({ ...mkP(), id: "p" + i })),
   rateMode: "3",
   custom: "",
   fee: "",
