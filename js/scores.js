@@ -66,7 +66,7 @@ const gshow = (g, id) => {
   const v = gauto(g, id);
   return { auto: true, sign: v !== null && v < 0 ? -1 : 1, v: v === null ? "" : String(Math.abs(v)) };
 };
-// 自動の欄の表示を、ほかの人の入力に合わせて書き直す（印「auto」も付け外しする）
+// 自動の欄の表示を、ほかの人の入力に合わせて書き直す（印「自動」も付け外しする）
 function paintAuto() {
   S.games.forEach((g) =>
     S.players.forEach((p) => {

@@ -525,13 +525,13 @@ main[hidden] {
   min-width: 66px;
   position: relative;
 }
-/* 自動の欄（ほかの全員の入力から計算）：「auto」の印と点線の枠 */
+/* 自動の欄（ほかの全員の入力から計算）：「自動」の印と点線の枠 */
 .gc.auto input {
   border-style: dashed;
   font-style: italic;
 }
 .gc.auto::after {
-  content: "auto";
+  content: "自動";
   position: absolute;
   right: 2px;
   top: -1px;

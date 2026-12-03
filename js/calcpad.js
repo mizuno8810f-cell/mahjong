@@ -4,7 +4,7 @@
 //
 // ・対象の欄は inputmode="none"（キーボードを出さない）＋ data-calc を付ける
 //   data-calc="signed"：±ボタンのある欄（誰が誰に払うかの金額）。結果がマイナスなら符号も「−」に
-//   data-calc="score"：スコア記録のスコアの欄。「00」の代わりに「.」（小数）。下に「自動」「0に設定」「点数から計算」のボタン、
+//   data-calc="score"：スコア記録のスコアの欄。「00」の代わりに「.」（小数）。下に「0に合わせる（自動）」「0に設定」「点数から計算」のボタン、
 //                     上部に精算結果の代わりに、今のスコアから逆算した点数を出す
 //   data-calc="1"：マイナスにならない欄用（今は使っていない。場代などは電卓を使わない）
 // ・キー：数字・00・+・−・⌫（1文字消す）・C（全部消す）・=（計算）
@@ -110,7 +110,7 @@ function rPad(msg) {
   if (c && c.auto) {
     const g = S.games.find((x) => x.id === padEl.dataset.g),
       v = g && gauto(g, padEl.dataset.id);
-    $("#cpexpr").textContent = "auto（自動）";
+    $("#cpexpr").textContent = "0に合わせる（自動）";
     $("#cpres").textContent = v === null || v === undefined ? "ほかの全員の入力待ち" : "＝ " + pt(v);
   }
   $("#cpmsg").textContent = msg || "";
@@ -169,7 +169,7 @@ function padCancel() {
   }
   closePad();
 }
-// 「自動」：ほかの全員の入力から計算する欄にする（ほかの人が入力を変えると、全員の画面で計算し直す）
+// 「0に合わせる（自動）」：ほかの全員の入力から計算する欄にする（ほかの人が入力を変えると、全員の画面で計算し直す）
 function padAuto() {
   const c = padCell();
   if (!c) return;
