@@ -122,11 +122,11 @@ function roomStats(st, pid) {
   const ps = st.players,
     pi = ps.findIndex((p) => p.id === pid);
   if (pi < 0) return null;
-  const games = st.games.filter((g) => ps.every((p) => has(g.s[p.id]?.v))); // 全員入力済みの半荘だけ
+  const games = st.games.filter((g) => ps.every((p) => gfilled(g, p.id, ps))); // 全員入力済みの半荘だけ
   const ranks = Array(ps.length).fill(0);
   let sum = 0;
   games.forEach((g) => {
-    const vs = ps.map((p) => gval(g, p.id));
+    const vs = ps.map((p) => gval(g, p.id, ps));
     ranks[vs.filter((v) => v > vs[pi] + 1e-9).length]++; // 同点は同順位
     sum += vs[pi];
   });

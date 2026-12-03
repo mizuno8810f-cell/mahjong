@@ -1,9 +1,11 @@
-// アプリ内の電卓：誰が誰に払うかの金額の欄（data-calc）を押すと、スマホのキーボードの代わりに画面下に電卓を出す
+// アプリ内の電卓：誰が誰に払うかの金額の欄・スコア記録のスコアの欄（data-calc）を押すと、スマホのキーボードの代わりに画面下に電卓を出す
 // このファイルは index.html から読み込む（読み込み順は index.html の <script> の順）。
 // どのファイルも同じ場所（グローバル）に関数・変数を置くので、ほかのファイルの関数をそのまま呼べる。
 //
 // ・対象の欄は inputmode="none"（キーボードを出さない）＋ data-calc を付ける
 //   data-calc="signed"：±ボタンのある欄（誰が誰に払うかの金額）。結果がマイナスなら符号も「−」に
+//   data-calc="score"：スコア記録のスコアの欄。「00」の代わりに「.」（小数）。下に「自動」「0に設定」「点数から計算」のボタン、
+//                     上部に精算結果の代わりに、今のスコアから逆算した点数を出す
 //   data-calc="1"：マイナスにならない欄用（今は使っていない。場代などは電卓を使わない）
 // ・キー：数字・00・+・−・⌫（1文字消す）・C（全部消す）・=（計算）
 // ・キーを押すたびに計算結果をその場で欄に入れ、精算も計算し直す。電卓の上部に精算結果の表を出す
@@ -12,28 +14,39 @@
 let padEl = null, // 計算中の欄
   padExpr = "",
   padOrig = null; // 開いたときの値（キャンセルで戻す）
-const padSigned = () => padEl && padEl.dataset.calc === "signed";
+const padSigned = () => padEl && (padEl.dataset.calc === "signed" || padEl.dataset.calc === "score");
+const padScore = () => padEl && padEl.dataset.calc === "score";
+const padCell = () => padScore() && signOf(padEl); // スコアの欄のデータ（{sign, v, auto}）
 // 欄の今の値（±ボタンのある欄は符号込み）
 function padInitial(el) {
-  const v = String(el.value || "").replace(/[^\d]/g, "");
+  if (el.dataset.calc === "score" && (signOf(el) || {}).auto) return ""; // 自動の欄は空から
+  const v = String(el.value || "").replace(/[^\d.]/g, "");
   if (!v) return "";
-  if (el.dataset.calc === "signed") {
+  if (el.dataset.calc !== "1") {
     const s = el.previousElementSibling;
     if (s && s.textContent === "−") return "-" + v;
   }
   return v;
 }
-// 式を計算（整数の足し算・引き算だけ）。途中の式なら null
+// 式を計算（足し算・引き算だけ。小数はスコアの欄だけ）。途中の式なら null
 function padEval(x) {
-  const t = x.replace(/[+-]+$/, "");
+  const t = x.replace(/[+-]+$/, "").replace(/\.$/, "");
   if (!t) return null;
-  const m = t.match(/^-?\d+([+-]\d+)*$/);
+  const m = t.match(/^-?\d+(\.\d+)?([+-]\d+(\.\d+)?)*$/);
   if (!m) return null;
-  return t.match(/[+-]?\d+/g).reduce((a, s) => a + Number(s), 0);
+  return Math.round(t.match(/[+-]?[\d.]+/g).reduce((a, s) => a + Number(s), 0) * 1e6) / 1e6;
 }
 // 欄に値を入れる（r が null なら空欄）。アプリの通常の入力と同じく input を発生させて、計算・保存を走らせる
 function padSet(r, sign) {
   if (!padEl) return;
+  const c = padCell();
+  if (c && c.auto) {
+    // 自動の欄に入れたら、手で入れた値にする
+    delete c.auto;
+    c.sign = 1;
+    setSignBtn(padEl, 1);
+    padEl.parentElement.classList.remove("auto");
+  }
   if (padSigned()) {
     const s = padEl.previousElementSibling,
       want = sign || (r !== null && r < 0 ? "−" : "＋");
@@ -55,9 +68,31 @@ function padLive() {
   return "";
 }
 // 電卓の上部に、精算結果の表（順位・名前・麻雀の pt・場代などの±円）を小さく出す。表を見ながら打てるように
+// スコアの欄：今のスコアから、ルールの返し・ウマ・オカで点数を逆算する（順位はこの半荘の入力済みの人の中で決める）
+function revPts() {
+  const r = S.rules,
+    g = S.games.find((x) => x.id === padEl.dataset.g),
+    id = padEl.dataset.id;
+  if (!r) return '<div class="pvw">ルールを設定すると、スコアから点数を逆算して出します</div>';
+  const v = g && gnum(g, id);
+  if (v === null || v === undefined) return '<div class="pvw">スコアを入れると、点数を逆算して出します</div>';
+  const os = S.players.filter((p) => p.id !== id).map((p) => gnum(g, p.id)),
+    known = os.filter((x) => x !== null),
+    rank = known.filter((x) => x > v + 1e-9).length + 1;
+  if (rank > r.uma.length) return `<div class="pvw">ルール（${r.mode}麻）と人数が合わないため、逆算できません</div>`;
+  const raw = Math.round((v - num(r.uma[rank - 1]) - (rank === 1 ? okaPt(r) : 0)) * 1000 + num(r.ret));
+  const note = [
+    `${rank}位として計算`,
+    known.length < os.length ? "未入力の人がいるので順位は仮" : "",
+    r.round !== "none" ? "端数処理のため約" : "",
+    r.tobi ? "飛び賞は含めない" : "",
+  ].filter(Boolean);
+  return `<div class="pvok">点数 ${r.round !== "none" ? "約 " : ""}${fmtN(raw)}点</div><div class="pvn">${esc(note.join("・"))}</div>`;
+}
 function rPrev() {
   const el = $("#cpprev");
   if (!padEl) return (el.innerHTML = "");
+  if (padScore()) return (el.innerHTML = `<div class="pvh">点数の逆算</div>${revPts()}`);
   const t = document.querySelector("#transfers .restab");
   let h = `<div class="pvh">精算結果</div>${t ? t.outerHTML : '<div class="pvw">最終スコアを入力すると、ここに結果が出ます</div>'}`;
   if (padSigned()) {
@@ -68,9 +103,16 @@ function rPrev() {
   el.innerHTML = h;
 }
 function rPad(msg) {
-  const r = padEval(padExpr);
+  const r = padEval(padExpr),
+    c = padCell();
   $("#cpexpr").textContent = (padExpr || "0").replace(/-/g, "−").replace(/\+/g, "＋");
-  $("#cpres").textContent = r === null ? "" : "＝ " + (r < 0 ? "−" : "") + Math.abs(r).toLocaleString("ja-JP") + "円";
+  $("#cpres").textContent = r === null ? "" : "＝ " + (r < 0 ? "−" : "") + Math.abs(r).toLocaleString("ja-JP") + (padScore() ? "" : "円");
+  if (c && c.auto) {
+    const g = S.games.find((x) => x.id === padEl.dataset.g),
+      v = g && gauto(g, padEl.dataset.id);
+    $("#cpexpr").textContent = "auto（自動）";
+    $("#cpres").textContent = v === null || v === undefined ? "ほかの全員の入力待ち" : "＝ " + pt(v);
+  }
   $("#cpmsg").textContent = msg || "";
   rPrev();
 }
@@ -79,7 +121,16 @@ function openPad(el) {
   padEl = el;
   padExpr = padInitial(el);
   const s = el.previousElementSibling;
-  padOrig = { v: el.value, sign: el.dataset.calc === "signed" && s ? s.textContent : null };
+  padOrig = {
+    v: el.value,
+    sign: el.dataset.calc !== "1" && s ? s.textContent : null,
+    auto: !!(padCell() || {}).auto,
+  };
+  // スコアの欄：「00」を「.」にし、下のボタン（自動・0に設定・点数から計算）を出す
+  const k00 = $("#cp00");
+  k00.dataset.cp = padScore() ? "." : "00";
+  k00.textContent = padScore() ? "." : "00";
+  $("#cpx").hidden = !padScore();
   $("#cpad").hidden = false;
   document.body.classList.add("padopen");
   $("#cplbl").textContent = el.getAttribute("aria-label") || ""; // どの欄を打っているか
@@ -110,10 +161,23 @@ function padApply() {
 // 「キャンセル」：開いたときの値に戻す
 function padCancel() {
   if (padEl && padOrig) {
-    const v = String(padOrig.v || "").replace(/[^\d]/g, "");
-    padSet(v ? Number(v) : null, padOrig.sign);
+    if (padOrig.auto) padAuto();
+    else {
+      const v = String(padOrig.v || "").replace(/[^\d.]/g, "");
+      padSet(v ? Number(v) : null, padOrig.sign);
+    }
   }
   closePad();
+}
+// 「自動」：ほかの全員の入力から計算する欄にする（ほかの人が入力を変えると、全員の画面で計算し直す）
+function padAuto() {
+  const c = padCell();
+  if (!c) return;
+  c.auto = true;
+  c.v = "";
+  c.sign = 1;
+  padExpr = "";
+  calcG();
 }
 document.addEventListener("focusin", (e) => {
   const el = e.target;
@@ -130,6 +194,28 @@ $("#cpad").addEventListener("click", (e) => {
   const k = b.dataset.cp;
   if (k === "ok") return padApply();
   if (k === "cancel") return padCancel();
+  if (k === "auto") {
+    padAuto();
+    return closePad();
+  }
+  if (k === "zero") {
+    // 0に設定して閉じる
+    padExpr = "0";
+    padSet(0, "＋");
+    return closePad();
+  }
+  if (k === "tool") {
+    // 点数→スコアのツールを、この半荘・この人で開く
+    const g = padEl.dataset.g,
+      id = padEl.dataset.id;
+    closePad();
+    return openCalcFor(g, id);
+  }
+  if (k === ".") {
+    const cur = padExpr.replace(/^.*[+-]/, "");
+    if (!cur.includes(".")) padExpr += cur ? "." : "0.";
+    return rPad(padLive());
+  }
   if (k === "c") padExpr = "";
   else if (k === "bs") padExpr = padExpr.slice(0, -1);
   else if (k === "eq") {

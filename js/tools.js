@@ -151,12 +151,12 @@ const toolBar = () =>
     : `<div class="chips tbar">${TMODES.map(([k, t]) => `<button class="btn sm${tv.mode === k ? " on" : ""}" data-tm="mode" data-v="${k}">${t}</button>`).join("")}</div>`;
 function defTarget() {
   const ps = S.players,
-    g = S.games.find((g) => !isConf(g) && ps.some((p) => !has(g.s[p.id]?.v))) || S.games[S.games.length - 1];
+    g = S.games.find((g) => !isConf(g) && ps.some((p) => !gfilled(g, p.id))) || S.games[S.games.length - 1];
   return g ? g.id : "";
 }
 const defPlayer = (gid) => {
   const g = S.games.find((x) => x.id === gid);
-  const p = g && S.players.find((p) => !has(g.s[p.id]?.v));
+  const p = g && S.players.find((p) => !gfilled(g, p.id));
   return (p || S.players[0]).id;
 };
 const tvInit = () => {
@@ -183,9 +183,8 @@ const tvInit = () => {
   };
 };
 const cellOf = (gid, pid) => {
-  const g = S.games.find((x) => x.id === gid),
-    c = g && g.s[pid];
-  return c && has(c.v) ? c.sign * num(c.v) : null;
+  const g = S.games.find((x) => x.id === gid);
+  return g ? gnum(g, pid) : null;
 };
 const nmId = (id) => {
   const i = S.players.findIndex((p) => p.id === id);
@@ -228,7 +227,7 @@ function topNote(gid, pid) {
   let t = `ℹ 1位には${r.oka ? `オカ（${pt(okaPt(r))}）` : ""}${r.oka ? "が入ります。" : ""}1人ずつ計算するので、端数処理の都合で全員の合計がぴったり0にならないことがあります。ずれたときは、1位のスコアを「ほかの人の合計の逆」にするのが一般的です。`;
   if (g) {
     const others = S.players.filter((p) => p.id !== pid);
-    if (others.every((p) => has(g.s[p.id]?.v))) {
+    if (others.every((p) => gfilled(g, p.id))) {
       const sm = others.reduce((a, p) => a + gval(g, p.id), 0);
       t += `\nこの半荘のほかの人の合計は ${pt(sm)} なので、その場合の1位は ${pt(-sm)} です。`;
     }
@@ -304,6 +303,7 @@ function applyCalc() {
   if (!g) return;
   const doIt = () => {
     const cell = gcell(g, tv.pid);
+    delete cell.auto;
     cell.sign = c.tot < 0 ? -1 : 1;
     cell.v = String(Math.abs(c.tot));
     openRows.delete(g.id);
@@ -691,6 +691,15 @@ $("#tm").addEventListener("change", (e) => {
     return rRev();
   }
 });
+// 電卓の「点数から計算」：その半荘・その人を選んだ状態で、点数→スコアのツールを開く
+function openCalcFor(gid, pid) {
+  tmCtx = "tool";
+  tv = tvInit();
+  tv.gid = gid;
+  tv.pid = pid;
+  rd = null;
+  rTool();
+}
 // 入り口：ルールのカード（初期設定・参照）と、計算ツールのボタン
 document.addEventListener("click", (e) => {
   const b = e.target.closest("#m-games [data-tm]");

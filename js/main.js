@@ -158,6 +158,12 @@ document.addEventListener("input", (e) => {
     const g = S.games.find((g) => g.id === el.dataset.g);
     if (!g) return;
     const c = gcell(g, el.dataset.id);
+    if (c.auto) {
+      // 自動の欄に打ったら、手で入れた値にする
+      delete c.auto;
+      c.sign = 1;
+      setSignBtn(el, 1);
+    }
     if (sg) {
       c.sign = sg;
       const s = el.previousElementSibling;
@@ -384,6 +390,7 @@ document.addEventListener("click", (e) => {
       return;
     }
     const c = gcell(gm, b.dataset.id);
+    if (c.auto) return; // 自動の欄の符号は計算で決まる
     c.sign *= -1;
     b.className = "gsg " + (c.sign > 0 ? "p" : "m");
     b.textContent = c.sign > 0 ? "＋" : "−";
@@ -401,6 +408,7 @@ document.addEventListener("click", (e) => {
     const rest = ps.slice(0, -1).reduce((a, p) => a + gval(gm, p.id), 0);
     const v = Math.round(-rest * 10) / 10;
     const c = gcell(gm, l.id);
+    delete c.auto;
     c.sign = v < 0 ? -1 : 1;
     c.v = String(Math.abs(v));
     openRows.delete(gm.id);
@@ -410,7 +418,7 @@ document.addEventListener("click", (e) => {
   if (act === "gdel" && gm) {
     const n = S.games.indexOf(gm) + 1;
     return guard(
-      S.players.some((p) => has(gm.s[p.id]?.v)),
+      S.players.some((p) => gm.s[p.id]?.auto || has(gm.s[p.id]?.v)),
       `第${n}半荘に入力済みのスコアがあります。\n削除すると元に戻せません（履歴からは戻せます）。削除しますか？`,
       () => {
         S.games = S.games.filter((g) => g !== gm);

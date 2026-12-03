@@ -144,7 +144,7 @@ function flat(st) {
     m[`game:${g.id}`] = { t: g.t || 0 };
     for (const pid in g.s) {
       const c = g.s[pid];
-      m[`g:${g.id}:${pid}`] = nz({ sign: c.sign, v: c.v }, { sign: 1, v: "" });
+      m[`g:${g.id}:${pid}`] = nz(c.auto ? { sign: 1, v: "", auto: true } : { sign: c.sign, v: c.v }, { sign: 1, v: "" });
     }
   });
   return m;

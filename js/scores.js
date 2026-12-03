@@ -6,9 +6,9 @@
 const openRows = new Set(); // この端末で編集中（確定を解除した／入力中）の行
 const rowSt = (g) => {
   const ps = S.players,
-    f = ps.filter((p) => has(g.s[p.id]?.v)).length,
+    f = ps.filter((p) => gfilled(g, p.id)).length,
     sum = ps.reduce((a, p) => a + gval(g, p.id), 0);
-  const othersFilled = ps.slice(0, -1).every((p) => has(g.s[p.id]?.v));
+  const othersFilled = ps.slice(0, -1).every((p) => gfilled(g, p.id));
   return { all: f === ps.length, none: f === 0, sum, othersFilled };
 };
 const isConf = (g) => {
@@ -52,13 +52,36 @@ function unlockRow(g, then) {
 const lossOf = (p) => {
   const l = [];
   if (has(p.name)) l.push("名前");
-  const gn = S.games.filter((g) => has(g.s[p.id]?.v)).length;
+  const gn = S.games.filter((g) => g.s[p.id]?.auto || has(g.s[p.id]?.v)).length;
   if (gn) l.push(`スコア記録 ${gn}半荘分`);
   if (has(p.score)) l.push("最終スコア");
   if (has(p.paid)) l.push("場代の立替");
   if ((p.items || []).some((it) => has(it.label) || has(it.amount))) l.push("個別費用");
   return l;
 };
+// 表に出す値：自動の欄は計算した値（未計算なら空欄）
+const gshow = (g, id) => {
+  const c = g.s[id] || { sign: 1, v: "" };
+  if (!c.auto) return c;
+  const v = gauto(g, id);
+  return { auto: true, sign: v !== null && v < 0 ? -1 : 1, v: v === null ? "" : String(Math.abs(v)) };
+};
+// 自動の欄の表示を、ほかの人の入力に合わせて書き直す（印「auto」も付け外しする）
+function paintAuto() {
+  S.games.forEach((g) =>
+    S.players.forEach((p) => {
+      const el = document.querySelector(`[data-k=gv][data-g="${g.id}"][data-id="${p.id}"]`);
+      if (!el) return;
+      const c = gshow(g, p.id);
+      el.parentElement.classList.toggle("auto", !!c.auto);
+      if (!c.auto) return;
+      el.value = c.v;
+      const b = el.previousElementSibling;
+      b.className = "gsg " + (c.sign > 0 ? "p" : "m");
+      b.textContent = c.sign > 0 ? "＋" : "−";
+    }),
+  );
+}
 function rGames() {
   if (!S.games.length && room && !ro) S.games.push({ id: "g1", t: 0, s: {} });
   $("#games").innerHTML = S.games.length
@@ -69,8 +92,8 @@ function rGames() {
             `<tr data-g="${g.id}"><td class="gno"><button class="gnb" data-act="gdel" data-g="${g.id}" aria-label="第${gi + 1}半荘を削除">${gi + 1}</button></td>` +
             S.players
               .map((p, i) => {
-                const c = g.s[p.id] || { sign: 1, v: "" };
-                return `<td><div class="gc"><button class="gsg ${c.sign > 0 ? "p" : "m"}" data-act="gsign" data-g="${g.id}" data-id="${p.id}" aria-label="符号を切り替え">${c.sign > 0 ? "＋" : "−"}</button><input class="num" data-k="gv" data-g="${g.id}" data-id="${p.id}" value="${esc(c.v)}" inputmode="decimal" placeholder="" aria-label="第${gi + 1}半荘 ${esc(nm(p, i))}のスコア"></div></td>`;
+                const c = gshow(g, p.id);
+                return `<td><div class="gc${c.auto ? " auto" : ""}"><button class="gsg ${c.sign > 0 ? "p" : "m"}" data-act="gsign" data-g="${g.id}" data-id="${p.id}" aria-label="符号を切り替え">${c.sign > 0 ? "＋" : "−"}</button><input class="num" data-k="gv" data-calc="score" data-g="${g.id}" data-id="${p.id}" value="${esc(c.v)}" inputmode="none" placeholder="" aria-label="第${gi + 1}半荘 ${esc(nm(p, i))}のスコア"></div></td>`;
               })
               .join("") +
             `</tr>`,
@@ -96,7 +119,7 @@ function glegend() {
 function rankG() {
   const n = S.players.length;
   S.games.forEach((g) => {
-    const full = S.players.every((p) => has(g.s[p.id]?.v)),
+    const full = S.players.every((p) => gfilled(g, p.id)),
       vs = S.players.map((p) => gval(g, p.id));
     S.players.forEach((p, i) => {
       const el = document.querySelector(`[data-k=gv][data-g="${g.id}"][data-id="${p.id}"]`);
@@ -110,6 +133,7 @@ function rankG() {
   });
 }
 function calcG() {
+  paintAuto();
   rankG();
   const ws = [];
   S.games.forEach((g, gi) => {
@@ -134,5 +158,6 @@ function calcG() {
   });
   paintConf();
   $("#gwarn").innerHTML = ws.join("");
+  if (padEl) rPad(); // 電卓が出ていれば、点数の逆算などを出し直す
   save();
 }

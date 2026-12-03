@@ -64,10 +64,27 @@ const rate = () => (S.rateMode === "3" ? 30 : S.rateMode === "5" ? 50 : num(S.cu
 
 // スコア記録モード
 const gcell = (g, id) => g.s[id] || (g.s[id] = { sign: 1, v: "" });
-const gval = (g, id) => {
+// 自動の欄（auto）：ほかの全員が自動でない値を入力済みなら、その合計の逆。そうでなければ未入力（null）。
+// 値は保存せず、各端末で計算する（ほかの人の入力が変わると、その場で計算し直す）
+function gauto(g, id, ps = S.players) {
+  let s = 0;
+  for (const p of ps) {
+    if (p.id === id) continue;
+    const c = g.s[p.id];
+    if (!c || c.auto || !has(c.v)) return null;
+    s += c.sign * num(c.v);
+  }
+  return Math.round(-s * 10) / 10 || 0;
+}
+// 欄の値（自動の欄は計算した値）。未入力は null
+const gnum = (g, id, ps = S.players) => {
   const c = g.s[id];
-  return c ? c.sign * num(c.v) : 0;
+  if (!c) return null;
+  if (c.auto) return gauto(g, id, ps);
+  return has(c.v) ? c.sign * num(c.v) : null;
 };
+const gval = (g, id, ps) => gnum(g, id, ps) ?? 0;
+const gfilled = (g, id, ps) => gnum(g, id, ps) !== null;
 const pt = (v) => {
   const r = Math.round(v * 10) / 10;
   return (r > 0 ? "+" : r < 0 ? "−" : "±") + Math.abs(r).toLocaleString("ja-JP");
