@@ -133,6 +133,9 @@ function rankG() {
   });
 }
 function calcG() {
+  // 最後の行が確定していたら次の行を足す（ほかの人の入力・自動の欄で確定した場合も。行のIDは決め打ちなので重ならない）
+  const last = S.games[S.games.length - 1];
+  if (room && !ro && last && advance(last)) return rGames();
   paintAuto();
   rankG();
   const ws = [];
