@@ -330,6 +330,8 @@ function patch(key, v) {
   // データだけ書き換えると、あとで表を描き直したときに入力中の欄にほかの人の値が入り、続けて打った数字がつながるため
   const ae = document.activeElement;
   if (ae && ae.tagName !== "BUTTON" && editKey(ae) === key) return true;
+  // 入力エラー中の欄（「再編集」か「変更を破棄」を選ぶまで）も書き換えない
+  if ([...document.querySelectorAll("input.bad")].some((x) => editKey(x) === key)) return true;
   const a = key.split(":");
   if (key === "custom" || key === "fee") {
     S[key] = v ?? "";
@@ -527,6 +529,7 @@ document.addEventListener("focusout", (e) => {
   }
   if (el.tagName === "BUTTON") return;
   track(null);
+  if (el.classList.contains("bad")) return; // 入力エラー中は、ほかの人の値を出さない（選んだあとで反映）
   // 自分が入力していた間に届いたほかの人の値を、入力を終えたら画面に出す
   const k = editKey(el);
   if (k && !(k in pend) && k in synced)

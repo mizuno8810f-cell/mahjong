@@ -29,20 +29,29 @@ function all() {
   rPay();
 }
 
-// 数字の欄：全角を半角にし、数字・カンマ・小数点（1つ目だけ）以外は入れない（「1e5」「1.2.3」を防ぐ）。
-// スコアの欄は先頭の＋・−を符号ボタンに移し、その符号（1・-1。なければ0）を返す。日本語入力の変換中は触らない
+// 数字の欄：全角を半角にし、スコアの欄は先頭の＋・−を符号ボタンに移す（その符号 1・-1 を返す。なければ0）。
+// 数字・カンマ・小数点1つ以外を含む値（「1e5」「1.2.3」など）は入力エラー：データには入れず、欄を赤くし、
+// 入力を終えたときに「再編集」か「変更を破棄」かを選んでもらう。日本語入力の変換中は触らない
 const NUMK = ["gv", "score", "paid", "weight", "iamt"];
+const isNumEl = (el) => el.id === "custom" || el.id === "fee" || NUMK.includes(el.dataset.k);
+const NUM_OK = /^[\d,]*\.?\d*$/;
+const signOf = (el) => {
+  const d = el.dataset,
+    g = d.k === "gv" && S.games.find((x) => x.id === d.g);
+  return g ? gcell(g, d.id) : d.k === "score" ? S.players[idx(d.id)] : null;
+};
+function setSignBtn(el, sg) {
+  const b = el.previousElementSibling;
+  if (!b || !b.classList.contains(el.dataset.k === "gv" ? "gsg" : "sign")) return;
+  b.className = (el.dataset.k === "gv" ? "gsg " : "sign ") + (sg > 0 ? "p" : "m");
+  b.textContent = sg > 0 ? "＋" : "−";
+}
 function cleanNum(el, signed) {
   const o = el.value,
     m = signed ? o.match(/^\s*([-−ー－+＋])/) : null,
     cut = m ? m[0].length : 0,
-    fix = (s) => {
-      let d = false;
-      return z2h(s)
-        .replace(/[^\d.,]/g, "")
-        .replace(/\./g, () => (d ? "" : ((d = true), ".")));
-    },
-    v = fix(o.slice(cut));
+    v = z2h(o.slice(cut));
+  if (!NUM_OK.test(v)) return null; // 入力エラー（欄はそのまま）
   if (v !== o) {
     let p = o.length;
     try {
@@ -50,23 +59,74 @@ function cleanNum(el, signed) {
     } catch (x) {}
     el.value = v;
     try {
-      const n = fix(o.slice(cut, Math.max(cut, p))).length;
+      const n = Math.max(0, p - cut);
       el.setSelectionRange(n, n);
     } catch (x) {}
   }
   return m ? (/[+＋]/.test(m[1]) ? 1 : -1) : 0;
 }
-document.addEventListener("compositionend", (e) => {
+// 入力を始めたときの値（「変更を破棄」で戻す値）
+const origNum = new WeakMap();
+document.addEventListener("focusin", (e) => {
   const el = e.target;
-  if (el.id === "custom" || el.id === "fee" || NUMK.includes(el.dataset.k))
-    el.dispatchEvent(new Event("input", { bubbles: true }));
+  if (!isNumEl(el) || origNum.has(el)) return;
+  const o = signOf(el);
+  origNum.set(el, { v: el.value, sign: o ? o.sign : 1 });
+});
+function numError(el) {
+  const k = editKey(el) || el.id,
+    o = origNum.get(el) || { v: "", sign: 1 };
+  ask(`数値を入力してください。\n「${el.value}」は数値として読めません。`, {
+    title: "入力エラー",
+    ok: "再編集",
+    cancel: "変更を破棄",
+    onOk: () => {
+      // 描き直しで欄が作り直されていたら、同じ項目の欄に戻る
+      const t = document.contains(el)
+        ? el
+        : [...document.querySelectorAll("input")].find((x) => (editKey(x) || x.id) === k);
+      if (t) {
+        t.focus();
+        toEnd(t);
+      }
+    },
+  }).then((re) => {
+    if (re) return;
+    origNum.delete(el);
+    const t = document.contains(el)
+      ? el
+      : [...document.querySelectorAll("input")].find((x) => (editKey(x) || x.id) === k);
+    if (!t) return;
+    const s = signOf(t);
+    if (s) {
+      s.sign = o.sign;
+      setSignBtn(t, o.sign);
+    }
+    t.value = o.v;
+    t.classList.remove("bad");
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+    t.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+document.addEventListener("focusout", (e) => {
+  const el = e.target;
+  if (!isNumEl(el)) return;
+  const bad = el.classList.contains("bad");
+  if (!bad) origNum.delete(el);
+  if (bad && document.contains(el)) numError(el);
+});
+document.addEventListener("compositionend", (e) => {
+  if (isNumEl(e.target)) e.target.dispatchEvent(new Event("input", { bubbles: true }));
 });
 document.addEventListener("input", (e) => {
   const el = e.target,
     k = el.dataset.k;
   let sg = 0;
-  if (!e.isComposing && (el.id === "custom" || el.id === "fee" || NUMK.includes(k)))
+  if (!e.isComposing && isNumEl(el)) {
     sg = cleanNum(el, k === "gv" || k === "score");
+    el.classList.toggle("bad", sg === null);
+    if (sg === null) return; // 入力エラーの値はデータに入れない
+  }
   if (el.id === "custom") {
     S.custom = el.value;
     S.rateMode = "c";

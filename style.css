@@ -1234,6 +1234,12 @@ main[hidden] {
   margin: 6px 0;
 }
 
+/* 数字の欄の入力エラー（「1e5」など） */
+input.bad {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+  color: var(--red);
+}
 /* アプリ内の電卓（画面下に固定） */
 #cpad {
   position: fixed;
