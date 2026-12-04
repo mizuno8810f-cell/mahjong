@@ -121,15 +121,16 @@ function rGames() {
   calcG();
 }
 // 各半荘の順位を色で表示（全員入力済みの半荘のみ。同点は同順位）
-const rkCls = (r, n) => (r === 0 ? "r1" : r === n - 1 ? "rl" : r === 1 ? "r2" : "r3");
+// 順位の色（n＝その半荘の参加者の数）。4麻は 1位 黄・2位 薄い黄・3位 薄い赤・4位 赤、3麻は 1位 黄・2位 薄い灰色・3位 赤
+const rkCls = (r, n) =>
+  r === 0 ? "r1" : r === n - 1 ? "rl" : r === 1 ? (n === 3 ? "r2s" : "r2") : "r3";
+// 凡例は参加者の数で出す（メンバーの人数とルールの人数の少ないほう。5人の回し打ちなら4麻、3人なら3麻）
 function glegend() {
-  const n = S.players.length;
-  const l = [
-    ["r1", "1位"],
-    ["r2", "2位"],
-  ];
-  if (n >= 4) l.push(["r3", n === 4 ? "3位" : `3〜${n - 1}位`]);
-  if (n >= 3) l.push(["rl", n + "位"]);
+  const n = Math.min(S.players.length, S.rules ? S.rules.mode : 4);
+  const l = [["r1", "1位"]];
+  if (n >= 3) l.push([n === 3 ? "r2s" : "r2", "2位"]);
+  for (let i = 3; i < n; i++) l.push(["r3", i + "位"]);
+  l.push(["rl", n + "位"]);
   return `<div class="glg">順位：${l.map(([c, t]) => `<span class="${c}">${t}</span>`).join("")}<span style="background:var(--chip);color:var(--mute)">未入力あり</span></div>`;
 }
 function rankG() {
@@ -141,7 +142,7 @@ function rankG() {
     S.players.forEach((p, i) => {
       const el = document.querySelector(`[data-k=gv][data-g="${g.id}"][data-id="${p.id}"]`);
       if (!el) return;
-      el.classList.remove("r1", "r2", "r3", "rl");
+      el.classList.remove("r1", "r2", "r2s", "r3", "rl");
       if (full && vs[i] !== null) {
         const r = vs.filter((v) => v !== null && v > vs[i] + 1e-9).length;
         el.classList.add(rkCls(r, n));

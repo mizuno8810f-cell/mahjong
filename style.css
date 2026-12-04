@@ -563,7 +563,8 @@ main[hidden] {
 }
 .gtbl .gc.out input {
   text-align: center;
-  color: var(--mute);
+  background: var(--mute);
+  color: #fff;
   font-weight: 800;
 }
 .gtbl .gc input {
@@ -579,6 +580,11 @@ main[hidden] {
 .gtbl .gc input.r2,
 .glg .r2 {
   background: #ffe9a8;
+}
+/* 3麻の2位：薄い灰色 */
+.gtbl .gc input.r2s,
+.glg .r2s {
+  background: #e3e4e8;
 }
 .gtbl .gc input.r3,
 .glg .r3 {
