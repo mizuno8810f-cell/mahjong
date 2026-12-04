@@ -309,6 +309,7 @@ function applyCalc() {
     openRows.delete(g.id);
     advance(g);
     rGames();
+    if (tv.fromPad) return tmClose(); // 電卓の「点数から計算」から開いたときは、入れたら閉じる
     const n = S.games.indexOf(g) + 1,
       who = nmId(tv.pid);
     Object.assign(tv, {
@@ -697,6 +698,7 @@ function openCalcFor(gid, pid) {
   tv = tvInit();
   tv.gid = gid;
   tv.pid = pid;
+  tv.fromPad = true;
   rd = null;
   rTool();
 }
