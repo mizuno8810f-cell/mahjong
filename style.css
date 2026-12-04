@@ -556,9 +556,10 @@ main[hidden] {
 .gsg.m {
   background: var(--red);
 }
-/* 未参加の欄：符号ボタンは灰色で無地、「-」は中央に灰色で */
-.gsg.n {
-  background: var(--chip);
+/* 未参加の欄：符号ボタンは濃いめの灰色で無地・押せない、「-」は中央に灰色で */
+.gsg.off {
+  background: var(--mute);
+  pointer-events: none;
 }
 .gtbl .gc.out input {
   text-align: center;

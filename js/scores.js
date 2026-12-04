@@ -67,7 +67,7 @@ const gshow = (g, id) => {
   return { auto: true, sign: v !== null && v < 0 ? -1 : 1, v: v === null ? "" : String(Math.abs(v)) };
 };
 // 符号ボタン：未参加の欄は灰色で無地
-const gsgCls = (c) => "gsg " + (c.v === "-" ? "n" : c.sign > 0 ? "p" : "m");
+const gsgCls = (c) => "gsg " + (c.v === "-" ? "off" : c.sign > 0 ? "p" : "m");
 const gsgTxt = (c) => (c.v === "-" ? "" : c.sign > 0 ? "＋" : "−");
 // 自動の欄の表示を、ほかの人の入力に合わせて書き直す
 function paintAuto() {
@@ -83,6 +83,13 @@ function paintAuto() {
         // 未参加の欄の符号ボタン（ほかの人が「未参加」にした・やめたときも合わせる）
         b.className = gsgCls(c);
         b.textContent = gsgTxt(c);
+        if (c.v === "-") {
+          b.setAttribute("aria-disabled", "true");
+          b.tabIndex = -1;
+        } else {
+          b.removeAttribute("aria-disabled");
+          b.removeAttribute("tabindex");
+        }
         return;
       }
       el.value = c.v;
@@ -102,7 +109,7 @@ function rGames() {
             S.players
               .map((p, i) => {
                 const c = gshow(g, p.id);
-                return `<td><div class="gc${c.auto ? " auto" : ""}${c.v === "-" ? " out" : ""}"><button class="${gsgCls(c)}" data-act="gsign" data-g="${g.id}" data-id="${p.id}" aria-label="符号を切り替え">${gsgTxt(c)}</button><input class="num" data-k="gv" data-calc="score" data-g="${g.id}" data-id="${p.id}" value="${esc(c.v)}" inputmode="none" placeholder="" aria-label="第${gi + 1}半荘 ${esc(nm(p, i))}のスコア"></div></td>`;
+                return `<td><div class="gc${c.auto ? " auto" : ""}${c.v === "-" ? " out" : ""}"><button class="${gsgCls(c)}" data-act="gsign" data-g="${g.id}" data-id="${p.id}" aria-label="符号を切り替え"${c.v === "-" ? ' aria-disabled="true" tabindex="-1"' : ""}>${gsgTxt(c)}</button><input class="num" data-k="gv" data-calc="score" data-g="${g.id}" data-id="${p.id}" value="${esc(c.v)}" inputmode="none" placeholder="" aria-label="第${gi + 1}半荘 ${esc(nm(p, i))}のスコア"></div></td>`;
               })
               .join("") +
             `</tr>`,
