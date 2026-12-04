@@ -525,14 +525,20 @@ main[hidden] {
   min-width: 66px;
   position: relative;
 }
-/* 自動の欄（ほかの全員の入力から計算）：±ボタンの代わりに「自／動」の2行（値は符号付きで欄に出す） */
-.gsg.a {
+/* 自動の欄（ほかの全員の入力から計算）：欄の左上に小さな「自動」（±ボタンは普段どおり） */
+.gc.auto::after {
+  content: "自動";
+  position: absolute;
+  left: 30px;
+  top: 2px;
+  padding: 1px 3px;
+  border-radius: 4px;
   background: var(--acc);
   color: var(--accInk);
-  font-size: 11px;
+  font-size: 9px;
+  font-weight: 800;
   line-height: 1.1;
-  white-space: pre-line;
-  padding: 0;
+  pointer-events: none;
 }
 .gsg {
   flex: none;

@@ -64,11 +64,10 @@ const gshow = (g, id) => {
   const c = g.s[id] || { sign: 1, v: "" };
   if (!c.auto) return c;
   const v = gauto(g, id);
-  return { auto: true, sign: 1, v: v === null ? "" : (v < 0 ? "−" : v > 0 ? "+" : "") + Math.abs(v) };
+  return { auto: true, sign: v !== null && v < 0 ? -1 : 1, v: v === null ? "" : String(Math.abs(v)) };
 };
-// 符号ボタン：自動の欄は「自動」
-const gsgCls = (c) => "gsg " + (c.auto ? "a" : c.sign > 0 ? "p" : "m");
-const gsgTxt = (c) => (c.auto ? "自\n動" : c.sign > 0 ? "＋" : "−");
+const gsgCls = (c) => "gsg " + (c.sign > 0 ? "p" : "m");
+const gsgTxt = (c) => (c.sign > 0 ? "＋" : "−");
 // 自動の欄の表示を、ほかの人の入力に合わせて書き直す
 function paintAuto() {
   S.games.forEach((g) =>
