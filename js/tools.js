@@ -144,9 +144,17 @@ const TMODES = [
   ["stick", "点棒→点数"],
 ];
 const STICKS = [10000, 5000, 1000, 500, 100];
-const toolTitle = () => (tv.mode === "calc" ? "点数からスコアを計算" : "その他の便利機能");
+// 電卓の「点数⇔スコア」から開いたときは、点数→スコアとスコア→点数を切り替えられる
+const PADMODES = [
+  ["calc", "点数→スコア"],
+  ["rev", "スコア→点数"],
+];
+const toolTitle = () =>
+  tv.fromPad ? "点数⇔スコア" : tv.mode === "calc" ? "点数からスコアを計算" : "その他の便利機能";
 const toolBar = () =>
-  tv.mode === "calc"
+  tv.fromPad
+    ? `<div class="chips tbar">${PADMODES.map(([k, t]) => `<button class="btn sm${tv.mode === k ? " on" : ""}" data-tm="mode" data-v="${k}">${t}</button>`).join("")}</div>`
+    : tv.mode === "calc"
     ? ""
     : `<div class="chips tbar">${TMODES.map(([k, t]) => `<button class="btn sm${tv.mode === k ? " on" : ""}" data-tm="mode" data-v="${k}">${t}</button>`).join("")}</div>`;
 function defTarget() {
@@ -508,6 +516,7 @@ $("#tm").addEventListener("click", (e) => {
   if (a === "mode") {
     tv.mode = b.dataset.v;
     tv.msg = "";
+    if (tv.fromPad && tv.mode === "rev") loadRev(); // 表の今のスコアを読み直す
     return rTool();
   }
   if (a === "back") {
@@ -692,13 +701,14 @@ $("#tm").addEventListener("change", (e) => {
     return rRev();
   }
 });
-// 電卓の「点数から計算」：その半荘・その人を選んだ状態で、点数→スコアのツールを開く
+// 電卓の「点数⇔スコア」：その半荘・その人を選んだ状態でツールを開く。
+// 欄にスコアが入っていればスコア→点数（順位を選ぶと点数を逆算）、空なら点数→スコア
 function openCalcFor(gid, pid) {
   tmCtx = "tool";
   tv = tvInit();
-  tv.gid = gid;
-  tv.pid = pid;
-  tv.fromPad = true;
+  Object.assign(tv, { gid, pid, rgid: gid, rpid: pid, fromPad: true });
+  loadRev();
+  tv.mode = cellOf(gid, pid) === null ? "calc" : "rev";
   rd = null;
   rTool();
 }

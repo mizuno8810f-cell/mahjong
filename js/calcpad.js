@@ -4,8 +4,8 @@
 //
 // ・対象の欄は inputmode="none"（キーボードを出さない）＋ data-calc を付ける
 //   data-calc="signed"：±ボタンのある欄（誰が誰に払うかの金額）。結果がマイナスなら符号も「−」に
-//   data-calc="score"：スコア記録のスコアの欄。「00」の代わりに「.」（小数）。下に「0に合わせる（自動）」「0に設定」「点数から計算」のボタン、
-//                     上部に精算結果の代わりに、今のスコアから逆算した点数を出す
+//   data-calc="score"：スコア記録のスコアの欄。「00」の代わりに「.」（小数）。下に「合計を0に（自動）」「0に設定」「点数⇔スコア」のボタン。
+//                     上部の精算結果の表は出さない
 //   data-calc="1"：マイナスにならない欄用（今は使っていない。場代などは電卓を使わない）
 // ・キー：数字・00・+・−・⌫（1文字消す）・C（全部消す）・=（計算）
 // ・キーを押すたびに計算結果をその場で欄に入れ、精算も計算し直す。電卓の上部に精算結果の表を出す
@@ -68,35 +68,10 @@ function padLive() {
   return "";
 }
 // 電卓の上部に、精算結果の表（順位・名前・麻雀の pt・場代などの±円）を小さく出す。表を見ながら打てるように
-// スコアの欄：今のスコアから、ルールの返し・ウマ・オカで点数を逆算して、全順位分を出す
-// （その半荘で入力済みの人の中での順位に印を付ける）
-function revPts() {
-  const r = S.rules,
-    g = S.games.find((x) => x.id === padEl.dataset.g),
-    id = padEl.dataset.id;
-  if (!r) return '<div class="pvw">ルールを設定すると、スコアから点数を逆算して出します</div>';
-  const v = g && gnum(g, id);
-  if (v === null || v === undefined) return '<div class="pvw">スコアを入れると、点数を逆算して出します</div>';
-  const os = S.players.filter((p) => p.id !== id).map((p) => gnum(g, p.id)),
-    known = os.filter((x) => x !== null),
-    rank = known.filter((x) => x > v + 1e-9).length + 1;
-  const cells = r.uma
-    .map((u, i) => {
-      const raw = Math.round((v - num(u) - (i === 0 ? okaPt(r) : 0)) * 1000 + num(r.ret));
-      return `<div class="pvr${i + 1 === rank ? " on" : ""}"><span>${i + 1}位</span><b>${fmtN(raw).replace("-", "−")}<small>点</small></b></div>`;
-    })
-    .join("");
-  const note = [
-    rank <= r.uma.length ? `印は今の順位（${rank}位${known.length < os.length ? "・未入力の人がいるので仮" : ""}）` : "",
-    r.round !== "none" ? "端数処理があるので点数は約" : "",
-    r.tobi ? "飛び賞は含めない" : "",
-  ].filter(Boolean);
-  return `<div class="pvg" style="--n:${r.uma.length}">${cells}</div><div class="pvn">${esc(note.join("・"))}</div>`;
-}
 function rPrev() {
   const el = $("#cpprev");
   if (!padEl) return (el.innerHTML = "");
-  if (padScore()) return (el.innerHTML = `<div class="pvh">点数の逆算</div>${revPts()}`);
+  if (padScore()) return (el.innerHTML = ""); // スコアの欄は出さない（点数の逆算は「点数⇔スコア」で）
   const t = document.querySelector("#transfers .restab");
   let h = `<div class="pvh">精算結果</div>${t ? t.outerHTML : '<div class="pvw">最終スコアを入力すると、ここに結果が出ます</div>'}`;
   if (padSigned()) {
@@ -114,7 +89,7 @@ function rPad(msg) {
   if (c && c.auto) {
     const g = S.games.find((x) => x.id === padEl.dataset.g),
       v = g && gauto(g, padEl.dataset.id);
-    $("#cpexpr").textContent = "0に合わせる（自動）";
+    $("#cpexpr").textContent = "合計を0に（自動）";
     $("#cpres").textContent = v === null || v === undefined ? "ほかの全員の入力待ち" : "＝ " + pt(v);
   }
   $("#cpmsg").textContent = msg || "";
@@ -173,7 +148,7 @@ function padCancel() {
   }
   closePad();
 }
-// 「0に合わせる（自動）」：ほかの全員の入力から計算する欄にする（ほかの人が入力を変えると、全員の画面で計算し直す）
+// 「合計を0に（自動）」：ほかの全員の入力から計算する欄にする（ほかの人が入力を変えると、全員の画面で計算し直す）
 function padAuto() {
   const c = padCell();
   if (!c) return;
@@ -209,7 +184,7 @@ $("#cpad").addEventListener("click", (e) => {
     return closePad();
   }
   if (k === "tool") {
-    // 点数→スコアのツールを、この半荘・この人で開く
+    // 点数⇔スコアのツールを、この半荘・この人で開く
     const g = padEl.dataset.g,
       id = padEl.dataset.id;
     closePad();
