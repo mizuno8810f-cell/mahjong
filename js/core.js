@@ -76,11 +76,14 @@ function gauto(g, id, ps = S.players) {
   }
   return Math.round(-s * 10) / 10 || 0;
 }
+// 未参加の欄（電卓の「未参加」で「-」を入れた欄）：入力済み・0として扱い、順位には入れない
+const gout = (g, id) => g.s[id]?.v === "-";
 // 欄の値（自動の欄は計算した値）。未入力は null
 const gnum = (g, id, ps = S.players) => {
   const c = g.s[id];
   if (!c) return null;
   if (c.auto) return gauto(g, id, ps);
+  if (c.v === "-") return 0;
   return has(c.v) ? c.sign * num(c.v) : null;
 };
 const gval = (g, id, ps) => gnum(g, id, ps) ?? 0;

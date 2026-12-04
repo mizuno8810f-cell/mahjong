@@ -390,7 +390,7 @@ document.addEventListener("click", (e) => {
       return;
     }
     const c = gcell(gm, b.dataset.id);
-    if (c.auto) return b.nextElementSibling.focus(); // 自動の欄の符号は計算で決まる。押したら電卓を開く
+    if (c.auto || c.v === "-") return b.nextElementSibling.focus(); // 自動・未参加の欄は符号を切り替えない。押したら電卓を開く
     c.sign *= -1;
     b.className = "gsg " + (c.sign > 0 ? "p" : "m");
     b.textContent = c.sign > 0 ? "＋" : "−";

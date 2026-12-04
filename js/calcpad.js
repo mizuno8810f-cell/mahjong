@@ -4,7 +4,7 @@
 //
 // ・対象の欄は inputmode="none"（キーボードを出さない）＋ data-calc を付ける
 //   data-calc="signed"：±ボタンのある欄（誰が誰に払うかの金額）。結果がマイナスなら符号も「−」に
-//   data-calc="score"：スコア記録のスコアの欄。「00」の代わりに「.」（小数）。下に「合計を0に（自動）」「0に設定」「点数⇔スコア」のボタン。
+//   data-calc="score"：スコア記録のスコアの欄。「00」の代わりに「.」（小数）。下に「合計を0に（自動）」「未参加」「点数⇔スコア」のボタン。
 //                     上部の精算結果の表は出さない
 //   data-calc="1"：マイナスにならない欄用（今は使っていない。場代などは電卓を使わない）
 // ・キー：数字・00・+・−・⌫（1文字消す）・C（全部消す）・=（計算）
@@ -40,9 +40,10 @@ function padEval(x) {
 function padSet(r, sign) {
   if (!padEl) return;
   const c = padCell();
-  if (c && c.auto) {
-    // 自動の欄に入れたら、手で入れた値にする
+  if (c && (c.auto || c.v === "-")) {
+    // 自動・未参加の欄に入れたら、手で入れた値にする
     delete c.auto;
+    c.v = "";
     c.sign = 1;
     setSignBtn(padEl, 1);
     padEl.parentElement.classList.remove("auto");
@@ -104,8 +105,9 @@ function openPad(el) {
     v: el.value,
     sign: el.dataset.calc !== "1" && s ? s.textContent : null,
     auto: !!(padCell() || {}).auto,
+    out: (padCell() || {}).v === "-",
   };
-  // スコアの欄：「00」を「.」にし、下のボタン（自動・0に設定・点数から計算）を出す
+  // スコアの欄：「00」を「.」にし、下のボタン（合計を0に・未参加・点数⇔スコア）を出す
   const k00 = $("#cp00");
   k00.dataset.cp = padScore() ? "." : "00";
   k00.textContent = padScore() ? "." : "00";
@@ -141,12 +143,24 @@ function padApply() {
 function padCancel() {
   if (padEl && padOrig) {
     if (padOrig.auto) padAuto();
+    else if (padOrig.out) padOut();
     else {
       const v = String(padOrig.v || "").replace(/[^\d.]/g, "");
       padSet(v ? Number(v) : null, padOrig.sign);
     }
   }
   closePad();
+}
+// 「未参加」：0ではなく「-」を入れる（入力済み・0として扱い、順位には入れない）
+function padOut() {
+  const c = padCell();
+  if (!c) return;
+  delete c.auto;
+  c.sign = 1;
+  c.v = "-";
+  padEl.value = "-";
+  padExpr = "";
+  calcG();
 }
 // 「合計を0に（自動）」：ほかの全員の入力から計算する欄にする（ほかの人が入力を変えると、全員の画面で計算し直す）
 function padAuto() {
@@ -177,10 +191,8 @@ $("#cpad").addEventListener("click", (e) => {
     padAuto();
     return closePad();
   }
-  if (k === "zero") {
-    // 0に設定して閉じる
-    padExpr = "0";
-    padSet(0, "＋");
+  if (k === "out") {
+    padOut();
     return closePad();
   }
   if (k === "tool") {

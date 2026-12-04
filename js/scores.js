@@ -66,8 +66,9 @@ const gshow = (g, id) => {
   const v = gauto(g, id);
   return { auto: true, sign: v !== null && v < 0 ? -1 : 1, v: v === null ? "" : String(Math.abs(v)) };
 };
-const gsgCls = (c) => "gsg " + (c.sign > 0 ? "p" : "m");
-const gsgTxt = (c) => (c.sign > 0 ? "＋" : "−");
+// 符号ボタン：未参加の欄は灰色で無地
+const gsgCls = (c) => "gsg " + (c.v === "-" ? "n" : c.sign > 0 ? "p" : "m");
+const gsgTxt = (c) => (c.v === "-" ? "" : c.sign > 0 ? "＋" : "−");
 // 自動の欄の表示を、ほかの人の入力に合わせて書き直す
 function paintAuto() {
   S.games.forEach((g) =>
@@ -76,9 +77,15 @@ function paintAuto() {
       if (!el) return;
       const c = gshow(g, p.id);
       el.parentElement.classList.toggle("auto", !!c.auto);
-      if (!c.auto) return;
-      el.value = c.v;
+      el.parentElement.classList.toggle("out", c.v === "-");
       const b = el.previousElementSibling;
+      if (!c.auto) {
+        // 未参加の欄の符号ボタン（ほかの人が「未参加」にした・やめたときも合わせる）
+        b.className = gsgCls(c);
+        b.textContent = gsgTxt(c);
+        return;
+      }
+      el.value = c.v;
       b.className = gsgCls(c);
       b.textContent = gsgTxt(c);
     }),
@@ -95,7 +102,7 @@ function rGames() {
             S.players
               .map((p, i) => {
                 const c = gshow(g, p.id);
-                return `<td><div class="gc${c.auto ? " auto" : ""}"><button class="${gsgCls(c)}" data-act="gsign" data-g="${g.id}" data-id="${p.id}" aria-label="符号を切り替え">${gsgTxt(c)}</button><input class="num" data-k="gv" data-calc="score" data-g="${g.id}" data-id="${p.id}" value="${esc(c.v)}" inputmode="none" placeholder="" aria-label="第${gi + 1}半荘 ${esc(nm(p, i))}のスコア"></div></td>`;
+                return `<td><div class="gc${c.auto ? " auto" : ""}${c.v === "-" ? " out" : ""}"><button class="${gsgCls(c)}" data-act="gsign" data-g="${g.id}" data-id="${p.id}" aria-label="符号を切り替え">${gsgTxt(c)}</button><input class="num" data-k="gv" data-calc="score" data-g="${g.id}" data-id="${p.id}" value="${esc(c.v)}" inputmode="none" placeholder="" aria-label="第${gi + 1}半荘 ${esc(nm(p, i))}のスコア"></div></td>`;
               })
               .join("") +
             `</tr>`,
@@ -119,16 +126,17 @@ function glegend() {
   return `<div class="glg">順位：${l.map(([c, t]) => `<span class="${c}">${t}</span>`).join("")}<span style="background:var(--chip);color:var(--mute)">未入力あり</span></div>`;
 }
 function rankG() {
-  const n = S.players.length;
   S.games.forEach((g) => {
+    // 未参加の人は順位に入れない（順位の色は参加した人の中で付ける）
     const full = S.players.every((p) => gfilled(g, p.id)),
-      vs = S.players.map((p) => gval(g, p.id));
+      vs = S.players.map((p) => (gout(g, p.id) ? null : gval(g, p.id))),
+      n = vs.filter((v) => v !== null).length;
     S.players.forEach((p, i) => {
       const el = document.querySelector(`[data-k=gv][data-g="${g.id}"][data-id="${p.id}"]`);
       if (!el) return;
       el.classList.remove("r1", "r2", "r3", "rl");
-      if (full) {
-        const r = vs.filter((v) => v > vs[i] + 1e-9).length;
+      if (full && vs[i] !== null) {
+        const r = vs.filter((v) => v !== null && v > vs[i] + 1e-9).length;
         el.classList.add(rkCls(r, n));
       }
     });

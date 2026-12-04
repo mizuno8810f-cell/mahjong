@@ -126,15 +126,16 @@ function roomStats(st, pid) {
   const ranks = Array(ps.length).fill(0);
   let sum = 0;
   games.forEach((g) => {
-    const vs = ps.map((p) => gval(g, p.id, ps));
-    ranks[vs.filter((v) => v > vs[pi] + 1e-9).length]++; // 同点は同順位
+    if (gout(g, pid)) return; // 未参加の半荘は数えない
+    const vs = ps.map((p) => (gout(g, p.id) ? null : gval(g, p.id, ps)));
+    ranks[vs.filter((v) => v !== null && v > vs[pi] + 1e-9).length]++; // 同点は同順位
     sum += vs[pi];
   });
   const R = settle(st);
   return {
     name: nm(ps[pi], pi),
     n: ps.length,
-    games: games.length,
+    games: games.filter((g) => !gout(g, pid)).length, // 未参加の半荘は数えない
     ranks,
     sum,
     pt: has(ps[pi].score) && !R.miss.length ? R.ptR[pi] : null,

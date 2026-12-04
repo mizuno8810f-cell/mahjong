@@ -556,6 +556,15 @@ main[hidden] {
 .gsg.m {
   background: var(--red);
 }
+/* 未参加の欄：符号ボタンは灰色で無地、「-」は中央に灰色で */
+.gsg.n {
+  background: var(--chip);
+}
+.gtbl .gc.out input {
+  text-align: center;
+  color: var(--mute);
+  font-weight: 800;
+}
 .gtbl .gc input {
   height: 36px;
   padding: 0 4px;
@@ -741,10 +750,6 @@ main[hidden] {
   flex-wrap: wrap;
   align-items: center;
   margin-top: 6px;
-}
-#toolbtn {
-  background: var(--acc);
-  color: #fff;
 }
 .fld {
   margin: 12px 0;
