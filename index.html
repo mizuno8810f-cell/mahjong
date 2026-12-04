@@ -1,134 +1,158 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ふたりのカレンダー</title>
-  <link rel="stylesheet" href="style.css?v=8">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雀帳</title>
+<meta name="description" content="麻雀のスコア記録と精算を、みんなで同じ画面で。">
+<meta name="theme-color" content="#f5a800">
+<!-- ホーム画面に追加したときの名前・アイコン -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="雀帳">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261204k">
 </head>
 <body>
-  <div id="app">
-    <header class="app-header">
-      <h1 class="app-title">ふたりのカレンダー</h1>
-      <span id="conn" class="conn" title="接続を確認中"></span>
-      <button id="open-settings" class="btn-icon" type="button" aria-label="設定">⚙</button>
-    </header>
-
-    <div class="toolbar">
-      <div class="month-label">
-        <span id="year" class="year"></span>
-        <span id="month" class="month"></span>
-      </div>
-      <div class="nav">
-        <button id="today" class="btn-today" type="button">今日</button>
-        <button id="prev" class="btn-nav" type="button" aria-label="前の月">‹</button>
-        <button id="next" class="btn-nav" type="button" aria-label="次の月">›</button>
-      </div>
-    </div>
-
-    <div id="filter-bar" class="filter-bar">
-      <span class="filter-label">表示</span>
-      <button class="fb-btn ob-hayato is-active" type="button" data-owner="hayato">はやと</button>
-      <button class="fb-btn ob-shiori is-active" type="button" data-owner="shiori">しおり</button>
-      <button class="fb-btn ob-both is-active" type="button" data-owner="both">二人</button>
-    </div>
-
-    <div id="weekdays" class="weekdays"></div>
-    <div id="grid" class="grid"></div>
+<header><div class="in"><h1>雀帳</h1><span class="hacts"><button class="btn sm" id="a2hsTop" hidden>📲 ホームに追加</button><button class="btn sm" id="reset2">リセット</button></span></div></header>
+<div class="roombar" id="roombar" hidden><div class="in"><span>卓 <b id="roomno"></b></span><span class="sync" id="sync"></span><p class="rotip" id="rotip" hidden>🔒 最終更新から24時間たったため、閲覧のみです</p><span class="rb-acts"><button class="btn sm" id="linkbtn">📌 実績に記録</button><button class="btn sm" id="histbtn">履歴</button><button class="btn sm" id="share">URLをコピー</button><button class="btn sm" id="leave">退出</button></span></div></div>
+<nav class="tabs" id="tabs" hidden><div class="in"><button class="tab" data-mode="games">スコア記録</button><button class="tab" data-mode="seisan">精算</button></div></nav>
+<div class="modal" id="hist" hidden><div class="mbox">
+  <h2>変更履歴<button class="btn sm" id="histclose">閉じる</button></h2>
+  <p class="hint" style="margin:0 0 6px">この卓の変更は自動で記録されています。「この時点に戻す」で、その時刻の内容に戻せます（戻した操作も記録されるので、やり直せます）。</p>
+  <div id="histlist"></div>
+</div></div>
+<div id="cpad" hidden>
+  <div class="cpd"><div id="cpprev"></div><div id="cplbl"></div><div class="cpe"><span id="cpexpr">0</span><b id="cpres"></b></div><p id="cpmsg"></p>
+  <div class="cpk">
+    <button data-cp="7">7</button><button data-cp="8">8</button><button data-cp="9">9</button><button data-cp="bs" class="fn" aria-label="1文字消す">⌫</button>
+    <button data-cp="4">4</button><button data-cp="5">5</button><button data-cp="6">6</button><button data-cp="-" class="op">−</button>
+    <button data-cp="1">1</button><button data-cp="2">2</button><button data-cp="3">3</button><button data-cp="+" class="op">＋</button>
+    <button data-cp="c" class="fn">C</button><button data-cp="0">0</button><button data-cp="00" id="cp00">00</button><button data-cp="eq" class="op">＝</button>
   </div>
-
-  <!-- 下部固定バー：誰の予定か -->
-  <nav id="owner-bar" class="owner-bar">
-    <button class="ob-btn ob-hayato" type="button" data-owner="hayato">はやと</button>
-    <button class="ob-btn ob-shiori" type="button" data-owner="shiori">しおり</button>
-    <button class="ob-btn ob-both" type="button" data-owner="both">二人</button>
-  </nav>
-
-  <!-- 予定登録の小画面 -->
-  <div id="add-sheet" class="sheet" hidden>
-    <div class="sheet-backdrop" data-add-close></div>
-    <div class="sheet-panel">
-      <div class="sheet-head">
-        <h2>予定を登録</h2>
-        <button class="btn-icon" type="button" data-add-close aria-label="閉じる">✕</button>
-      </div>
-      <form id="quick-form" class="add-form">
-        <div class="owner-toggle">
-          <button type="button" class="own-btn ob-hayato" data-owner="hayato">はやと</button>
-          <button type="button" class="own-btn ob-shiori" data-owner="shiori">しおり</button>
-          <button type="button" class="own-btn ob-both" data-owner="both">二人</button>
-        </div>
-        <div class="cat-toggle">
-          <button type="button" class="cat-btn" data-cat="play">遊び</button>
-          <button type="button" class="cat-btn" data-cat="work">仕事</button>
-        </div>
-        <input id="q-date" class="ev-input" type="date">
-        <input id="q-title" class="ev-input" type="text" placeholder="予定名（任意・空なら種類名）">
-        <div class="add-row">
-          <input id="q-time" class="ev-input ev-time" type="time">
-          <span class="add-hint">時刻なし＝終日</span>
-          <button type="submit" class="btn-add">追加</button>
-        </div>
-      </form>
+  <div class="cpx" id="cpx" hidden><button data-cp="auto" class="btn sm">合計を0に<small>（自動）</small></button><button data-cp="out" class="btn sm">未参加</button><button data-cp="tool" class="btn sm">点数⇔スコア</button></div>
+  <div class="cpb"><button data-cp="cancel" class="btn">キャンセル</button><button data-cp="ok" class="btn pri">入れる</button></div></div>
+</div>
+<div class="modal" id="a2m" hidden><div class="mbox" id="a2b" role="dialog" aria-modal="true"></div></div>
+<div class="modal" id="rec" hidden><div class="mbox" id="recb" role="dialog" aria-modal="true"></div></div>
+<div class="modal" id="tm" hidden><div class="mbox" id="tmb" role="dialog" aria-modal="true"></div></div>
+<div class="modal dlgm" id="dlg" hidden><div class="mbox dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <h2 id="dlgT"></h2><p id="dlgM"></p>
+  <div class="acts"><button class="btn" id="dlgNo">キャンセル</button><button class="btn pri" id="dlgOk">OK</button></div>
+</div></div>
+<main class="wrap" id="m-home">
+  <section class="card" id="resume" hidden>
+    <h2>前回の卓</h2>
+    <div class="rsum"><span>卓 <b id="resumeNo" style="font-size:20px"></b></span><button class="btn pri" id="resumeBtn">続きから開く</button></div>
+  </section>
+  <section class="card">
+    <h2>新しい卓を作る</h2>
+    <p class="hint" style="margin:0 0 10px">6桁の部屋IDがランダムに発行されます。「URLをコピー」でメンバーに送ると、開くだけで同じ卓に入れます。最後の更新から24時間たった卓は閲覧のみになります。</p>
+    <button class="btn" id="create">新しい卓を作る</button>
+  </section>
+  <section class="card">
+    <h2>部屋IDで参加<small>6桁</small></h2>
+    <div class="row" style="grid-template-columns:minmax(0,1fr) auto"><input id="joinno" class="num" inputmode="numeric" maxlength="6" placeholder="123456" aria-label="部屋ID（6桁）"><button class="btn" id="join">参加</button></div>
+  </section>
+  <section class="card" id="reccard">
+    <h2>今までの実績</h2>
+    <p class="hint" id="recme" style="margin:0 0 10px"></p>
+    <button class="btn" id="recbtn">📊 今までの実績を見る</button>
+  </section>
+  <section class="card" id="a2hs" hidden>
+    <h2>ホーム画面に追加</h2>
+    <p class="hint" style="margin:0 0 10px">ホーム画面に追加すると、アプリのようにワンタップで開けます。</p>
+    <button class="btn" id="a2hsbtn">📲 ホーム画面に追加する</button>
+  </section>
+  <p class="note warn" id="homemsg"></p>
+  <p style="text-align:center;margin:0"><button class="btn sm" id="applink">🔗 このアプリのリンクをコピー</button></p>
+</main>
+<main class="wrap" id="m-games" hidden>
+  <section class="card">
+    <h2>メンバー<small>精算と共通</small><span class="count"><button class="btn" id="minus2" aria-label="人数を減らす">−</button><b id="cnt2">4人</b><button class="btn" id="plus2" aria-label="人数を増やす">＋</button></span></h2>
+    <div class="gnames" id="members2"></div>
+  </section>
+  <section class="card">
+    <h2>ルール<small>スコア計算ツールで使用</small></h2>
+    <div class="rsum" id="rulesum"></div>
+  </section>
+  <section class="card">
+    <h2>スコア記録<small>1半荘ごとのスコア（例 +22.5）</small></h2>
+    <div id="games"></div>
+    <div id="gwarn"></div>
+    <div class="gacts"><button class="btn sm add" data-act="gadd">＋ 半荘を追加</button><button class="btn sm add" id="tool2btn" data-tm="tool2">その他の便利機能（スコアの確認・点棒）</button></div>
+    <p class="note">精算タブの「スコア記録から取り込む」で、合計を精算の「最終スコア」に入れられます。左の番号を押すとその半荘を削除します。<br>💡 スコアを長押しすると、そのスコアが合っているかを確認できます（点数を逆算）。</p>
+  </section>
+</main>
+<main class="wrap" id="m-seisan" hidden>
+<div class="col">
+  <section class="card">
+    <div class="acts" style="margin-top:0"><button class="btn" id="gimport">スコア記録から取り込む</button></div>
+    <p class="note" id="imsg">スコア記録の合計を「最終スコア」に上書きします。</p>
+  </section>
+  <section class="card">
+    <h2><span class="n">1</span>メンバー<span class="count"><button class="btn" id="minus" aria-label="人数を減らす">−</button><b id="cnt">4人</b><button class="btn" id="plus" aria-label="人数を増やす">＋</button></span></h2>
+    <div id="members"></div>
+  </section>
+  <section class="card">
+    <h2><span class="n">2</span>レート<small>スコア1あたりのpt</small></h2>
+    <div class="chips">
+      <button class="btn" data-rate="3">点3</button>
+      <button class="btn" data-rate="5">点5</button>
+      <div class="rate-c"><button class="btn" data-rate="c">任意</button><input id="custom" inputmode="decimal" aria-label="レート（スコア1あたりのpt）"><span>pt</span></div>
     </div>
-  </div>
-
-  <!-- 日別シート（予定の確認・追加） -->
-  <div id="day-sheet" class="sheet" hidden>
-    <div class="sheet-backdrop" data-close></div>
-    <div class="sheet-panel">
-      <div class="sheet-head">
-        <h2 id="day-title"></h2>
-        <button class="btn-icon" type="button" data-close aria-label="閉じる">✕</button>
-      </div>
-
-      <ul id="day-list" class="day-list"></ul>
-
-      <form id="add-form" class="add-form">
-        <div class="owner-toggle">
-          <button type="button" class="own-btn ob-hayato" data-owner="hayato">はやと</button>
-          <button type="button" class="own-btn ob-shiori" data-owner="shiori">しおり</button>
-          <button type="button" class="own-btn ob-both" data-owner="both">二人</button>
-        </div>
-        <div class="cat-toggle">
-          <button type="button" class="cat-btn" data-cat="play">遊び</button>
-          <button type="button" class="cat-btn" data-cat="work">仕事</button>
-        </div>
-        <input id="ev-title" class="ev-input" type="text" placeholder="予定名（任意・空なら種類名）">
-        <div class="add-row">
-          <input id="ev-time" class="ev-input ev-time" type="time">
-          <span class="add-hint">時刻なし＝終日</span>
-          <button type="submit" class="btn-add">追加</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 設定画面 -->
-  <div id="settings" class="settings" hidden>
-    <div class="settings-panel">
-      <div class="settings-head">
-        <button id="close-settings" class="btn-icon" type="button" aria-label="閉じる">✕</button>
-        <h2>設定</h2>
-      </div>
-
-      <section class="settings-section">
-        <h3>月の移動</h3>
-        <p class="settings-desc">カレンダーをスワイプして月を切り替える向きを選べます。</p>
-        <label class="opt">
-          <input type="radio" name="swipeAxis" value="horizontal">
-          <span class="opt-label">左右スワイプで月を移動</span>
-          <span class="opt-check"></span>
-        </label>
-        <label class="opt">
-          <input type="radio" name="swipeAxis" value="vertical">
-          <span class="opt-label">上下スワイプで月を移動</span>
-          <span class="opt-check"></span>
-        </label>
-      </section>
-    </div>
-  </div>
-
-  <script type="module" src="app.js?v=8"></script>
+    <p class="hint" id="ratehint"></p>
+  </section>
+  <section class="card">
+    <h2><span class="n">3</span>最終スコア<small>1日の合計スコア（例 +45.3）</small></h2>
+    <div id="scores"></div>
+    <div class="sum" id="ssum"></div>
+  </section>
+  <section class="card">
+    <h2><span class="n">4</span>場代</h2>
+    <div class="row" style="grid-template-columns:auto minmax(0,1fr) auto"><span>合計</span><input id="fee" class="num" inputmode="numeric" placeholder="0" aria-label="場代の合計"><span>円</span></div>
+    <div class="lbl" id="flbl"></div>
+    <div id="fees"></div>
+    <div class="sum" id="fsum"></div>
+    <label class="tog"><input type="checkbox" id="wOn">負担割合を調整する（途中参加など）</label>
+    <p class="hint" id="whint" hidden>全員「1」で均等割りです。数字の比率で場代を分けます。例：途中参加で半分だけ払う人は「0.5」、払わない人は「0」。</p>
+  </section>
+  <section class="card">
+    <h2><span class="n">5</span>個別費用<small>任意：フリードリンク・昼飯代など</small></h2>
+    <label class="tog" style="margin-top:0"><input type="checkbox" id="exOn">個別費用を入力する</label>
+    <div id="extras"></div>
+  </section>
+</div>
+<section class="card res" id="result">
+  <h2>精算結果</h2>
+  <div class="chips" style="font-size:14px">ptの端数<button class="btn sm" data-ptunit="1">1pt</button><button class="btn sm" data-ptunit="10">10pt</button><button class="btn sm" data-ptunit="100">100pt</button></div>
+  <div class="chips" style="font-size:14px">円の端数<button class="btn sm" data-unit="1">1円</button><button class="btn sm" data-unit="10">10円</button><button class="btn sm" data-unit="100">100円</button></div>
+  <div id="transfers"></div>
+  <div id="paywrap" hidden><button class="btn" id="payopen">💴 誰が誰に払うかを計算</button><div id="pay" hidden></div></div>
+  <div id="rwarn"></div>
+  <details class="bdet"><summary>内訳を見る</summary>
+  <div class="scroll"><table class="stack"><thead><tr><th>名前</th><th>麻雀(pt)</th><th>場代(円)</th><th>個別(円)</th><th>立替(円)</th><th>円の差引</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  </details>
+  <div class="acts"><button class="btn" id="copy">結果をコピー</button><button class="btn" id="reset">リセット</button></div>
+  <p class="note" id="cmsg"></p>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<!-- アプリの処理（読み込み順が大事。更新したら ?v= の値を変えて、スマホに残った古いファイルを使わせない） -->
+<script src="js/core.js?v=20261204k"></script>
+<script src="js/ui.js?v=20261204k"></script>
+<script src="js/seisan.js?v=20261204k"></script>
+<script src="js/scores.js?v=20261204k"></script>
+<script src="js/sync.js?v=20261204k"></script>
+<script src="js/history.js?v=20261204k"></script>
+<script src="js/records.js?v=20261204k"></script>
+<script src="js/pay.js?v=20261204k"></script>
+<script src="js/calcpad.js?v=20261204k"></script>
+<script src="js/tools.js?v=20261204k"></script>
+<script src="js/main.js?v=20261204k"></script>
 </body>
 </html>
