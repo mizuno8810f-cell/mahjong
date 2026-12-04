@@ -1422,6 +1422,38 @@ body.padopen {
 #cpprev .restab tr.top td {
   background: #ffe7a6;
 }
+/* 点数の逆算（全順位分） */
+.pvg {
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  gap: 4px;
+  margin-top: 4px;
+}
+.pvr {
+  border-radius: 8px;
+  padding: 2px 4px;
+  text-align: center;
+  line-height: 1.25;
+}
+.pvr span {
+  display: block;
+  font-size: 11px;
+  color: var(--mute);
+}
+.pvr b {
+  font-size: clamp(11px, 3.4vw, 13px);
+  white-space: nowrap;
+}
+.pvr small {
+  font-size: 0.8em;
+}
+.pvr.on {
+  background: var(--acc);
+  color: var(--accInk);
+}
+.pvr.on span {
+  color: var(--accInk);
+}
 .pvok {
   color: var(--pos);
   font-weight: 700;

@@ -68,7 +68,8 @@ function padLive() {
   return "";
 }
 // 電卓の上部に、精算結果の表（順位・名前・麻雀の pt・場代などの±円）を小さく出す。表を見ながら打てるように
-// スコアの欄：今のスコアから、ルールの返し・ウマ・オカで点数を逆算する（順位はこの半荘の入力済みの人の中で決める）
+// スコアの欄：今のスコアから、ルールの返し・ウマ・オカで点数を逆算して、全順位分を出す
+// （その半荘で入力済みの人の中での順位に印を付ける）
 function revPts() {
   const r = S.rules,
     g = S.games.find((x) => x.id === padEl.dataset.g),
@@ -79,15 +80,18 @@ function revPts() {
   const os = S.players.filter((p) => p.id !== id).map((p) => gnum(g, p.id)),
     known = os.filter((x) => x !== null),
     rank = known.filter((x) => x > v + 1e-9).length + 1;
-  if (rank > r.uma.length) return `<div class="pvw">ルール（${r.mode}麻）と人数が合わないため、逆算できません</div>`;
-  const raw = Math.round((v - num(r.uma[rank - 1]) - (rank === 1 ? okaPt(r) : 0)) * 1000 + num(r.ret));
+  const cells = r.uma
+    .map((u, i) => {
+      const raw = Math.round((v - num(u) - (i === 0 ? okaPt(r) : 0)) * 1000 + num(r.ret));
+      return `<div class="pvr${i + 1 === rank ? " on" : ""}"><span>${i + 1}位</span><b>${fmtN(raw).replace("-", "−")}<small>点</small></b></div>`;
+    })
+    .join("");
   const note = [
-    `${rank}位として計算`,
-    known.length < os.length ? "未入力の人がいるので順位は仮" : "",
-    r.round !== "none" ? "端数処理のため約" : "",
+    rank <= r.uma.length ? `印は今の順位（${rank}位${known.length < os.length ? "・未入力の人がいるので仮" : ""}）` : "",
+    r.round !== "none" ? "端数処理があるので点数は約" : "",
     r.tobi ? "飛び賞は含めない" : "",
   ].filter(Boolean);
-  return `<div class="pvok">点数 ${r.round !== "none" ? "約 " : ""}${fmtN(raw)}点</div><div class="pvn">${esc(note.join("・"))}</div>`;
+  return `<div class="pvg" style="--n:${r.uma.length}">${cells}</div><div class="pvn">${esc(note.join("・"))}</div>`;
 }
 function rPrev() {
   const el = $("#cpprev");
