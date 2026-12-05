@@ -572,41 +572,22 @@ main[hidden] {
   padding: 0 4px;
   text-align: right;
 }
-.gtbl .gc input.r1,
-.glg .r1 {
+.gtbl .gc input.r1 {
   background: #ffcf4d;
   font-weight: 800;
 }
-.gtbl .gc input.r2,
-.glg .r2 {
+.gtbl .gc input.r2 {
   background: #ffe9a8;
 }
 /* 3麻の2位：薄い灰色 */
-.gtbl .gc input.r2s,
-.glg .r2s {
+.gtbl .gc input.r2s {
   background: #e3e4e8;
 }
-.gtbl .gc input.r3,
-.glg .r3 {
+.gtbl .gc input.r3 {
   background: #ffe1e2;
 }
-.gtbl .gc input.rl,
-.glg .rl {
+.gtbl .gc input.rl {
   background: #ffb3b5;
-}
-.glg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  font-size: 12px;
-  color: var(--mute);
-  margin-top: 8px;
-}
-.glg span {
-  padding: 2px 10px;
-  border-radius: 999px;
-  color: var(--ink);
 }
 .gtbl tfoot td {
   font-weight: 800;
