@@ -124,3 +124,13 @@ drop policy if exists "anon all mj_users" on public.mj_users;
 drop policy if exists "anon all mj_links" on public.mj_links;
 create policy "anon all mj_users" on public.mj_users for all using (true) with check (true);
 create policy "anon all mj_links" on public.mj_links for all using (true) with check (true);
+
+-- ===== 利用状況ページ（stats.html）の除外用：テストで作った卓 =====
+-- ここに入っている卓は、利用状況ページの「テストを除く」で数に入れない。アプリの動作には関係しない
+create table if not exists public.mj_test_rooms (
+  room_id  bigint primary key references public.mj_rooms(id) on delete cascade,
+  added_at timestamptz not null default now()
+);
+alter table public.mj_test_rooms enable row level security;
+drop policy if exists "anon all mj_test_rooms" on public.mj_test_rooms;
+create policy "anon all mj_test_rooms" on public.mj_test_rooms for all using (true) with check (true);

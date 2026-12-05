@@ -29,16 +29,44 @@ async function load() {
   $("meta").className = "meta";
   $("meta").textContent = "読み込み中…";
   const since = new Date(Date.now() - 31 * DAY).toISOString();
-  const [rooms, gcells, orders, hist, users, links] = await Promise.all([
+  const [rooms, gcells, orders, hist, users, links, test] = await Promise.all([
     all("mj_rooms", "id,created_at", undefined, "id"),
     all("mj_cells", "room_id,key,value", (x) => x.like("key", "g:%").not("value", "is", null)),
     all("mj_cells", "room_id,value", (x) => x.eq("key", "order:players")),
     all("mj_history", "room_id,changed_at", (x) => x.gte("changed_at", since), "id"),
-    count("mj_users"),
-    count("mj_links"),
+    all("mj_users", "id", undefined, "id"),
+    all("mj_links", "user_id,room_id"),
+    // 除外用の表がまだ無いときは null（「テストを含む」だけ出す）
+    all("mj_test_rooms", "room_id").catch(() => null),
   ]);
-  render(rooms, gcells, orders, hist, users, links);
+  loadedAt = new Date().toLocaleString("ja-JP");
+  data = { rooms, gcells, orders, hist, users, links, test: test && new Set(test.map((t) => t.room_id)) };
+  draw();
 }
+
+// テストを含む／含まない
+let data = null, withTest = false;
+try { withTest = localStorage.getItem("mj-stats-test") === "1"; } catch {}
+function draw() {
+  if (!data) return;
+  const { rooms, gcells, orders, hist, users, links, test } = data;
+  const ex = !withTest && test ? (r) => !test.has(r.room_id) : () => true;
+  document.querySelectorAll("#mode button").forEach((b) => b.classList.toggle("on", (b.dataset.t === "1") === (withTest || !test)));
+  $("mode").hidden = !test;
+  const lk = links.filter(ex);
+  // テストを除くときの実績IDは、テスト以外の卓と紐付いているIDだけ
+  const us = !withTest && test ? new Set(lk.map((l) => l.user_id)).size : users.length;
+  render(rooms.filter((r) => ex({ room_id: r.id })), gcells.filter(ex), orders.filter(ex), hist.filter(ex), us, lk.length);
+  $("meta").textContent = `${loadedAt} 時点` + (test ? `（テスト卓 ${fmt(test.size)}卓を${withTest ? "含む" : "除く"}）` : "");
+}
+let loadedAt = "";
+document.querySelectorAll("#mode button").forEach((b) =>
+  b.addEventListener("click", () => {
+    withTest = b.dataset.t === "1";
+    try { localStorage.setItem("mj-stats-test", withTest ? "1" : "0"); } catch {}
+    draw();
+  }),
+);
 
 function render(rooms, gcells, orders, hist, users, links) {
   const now = Date.now(), today = jst(now);
@@ -96,7 +124,6 @@ function render(rooms, gcells, orders, hist, users, links) {
     ? keys.map((k) => `<span>${k}</span><div class="track"><div class="fill" style="width:${(sizes[k] / max) * 100}%"></div></div><span class="n">${fmt(sizes[k])}卓</span>`).join("")
     : '<span class="n">まだありません</span>';
 
-  $("meta").textContent = `${new Date().toLocaleString("ja-JP")} 時点`;
 }
 
 // グラフは画面幅に合わせて描き直す
