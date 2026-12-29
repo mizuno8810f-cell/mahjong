@@ -161,7 +161,7 @@ function gShow() {
   if (!g) {
     g = document.createElement("div");
     g.id = "guide";
-    g.innerHTML = `<div class="gspot"></div><div class="gbub" role="dialog" aria-live="polite"><div class="gtx"></div><div class="gacts"><button class="btn sm" data-gd="stop">ガイドモードをOFFにする</button><button class="btn sm" data-gd="skip">スキップ</button><button class="btn sm pri" data-gd="next"></button></div></div>`;
+    g.innerHTML = `<div class="gspot"></div><div class="gbub" role="dialog" aria-live="polite"><div class="gtx"></div><div class="gacts"><button class="btn sm" data-gd="stop">ガイドモードをOFF</button><button class="btn sm" data-gd="skip">スキップ</button><button class="btn sm pri" data-gd="next"></button></div></div>`;
     document.body.appendChild(g);
     // 押してもキーパッドの欄からフォーカスを外さない（キーパッドが閉じないように）
     g.addEventListener("pointerdown", (e) => e.preventDefault());
@@ -240,7 +240,7 @@ function gPlace() {
   bub.classList.toggle("up", !below);
   bub.style.setProperty("--ax", Math.min(bw - 20, Math.max(20, r.left + r.width / 2 - left)) + "px");
 }
-// 「ガイドモードをOFFにする」を押したあと：いつでもオンにできることを知らせる（1つだけの吹き出し）
+// 「ガイドモードをOFF」を押したあと：いつでもオンにできることを知らせる（1つだけの吹き出し）
 function gOffTip() {
   gNow = {
     name: "off",
