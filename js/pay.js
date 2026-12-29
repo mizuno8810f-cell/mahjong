@@ -82,7 +82,8 @@ function rPay() {
     })
     .join("")}
   <div class="sum" id="paysum"></div>
-  <div class="acts" style="margin-top:8px"><button class="btn sm" data-pay="fee">場代から転記</button><button class="btn sm" data-pay="reset">リセット</button><button class="btn sm pri" data-pay="calc">精算</button><button class="btn sm" data-pay="close">閉じる</button></div>
+  <button class="btn pri paycalc" data-pay="calc">精算する</button>
+  <div class="acts paysub"><button class="btn sm" data-pay="fee">場代から転記</button><button class="btn sm" data-pay="reset">リセット</button><button class="btn sm" data-pay="close">閉じる</button></div>
   <div id="payres"></div>`;
   paySum();
   rPayResult();

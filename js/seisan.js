@@ -88,6 +88,9 @@ function rUnit() {
   document
     .querySelectorAll("[data-ptunit]")
     .forEach((b) => b.classList.toggle("on", +b.dataset.ptunit === (S.ptUnit || 1)));
+  // 端数は普段は畳んでおき、見出しに今の設定だけ出す
+  const rs = $("#rndsum");
+  if (rs) rs.textContent = `端数（${S.ptUnit || 1}pt・${S.unit || 1}円）`;
 }
 // ===== 精算の計算 =====
 // 麻雀の結果は pt（スコア × レート）、場代・個別費用は円。pt と円は混ぜずに、別々に「誰が誰に」を出す

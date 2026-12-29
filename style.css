@@ -1147,6 +1147,22 @@ main[hidden] {
   font-size: 13px;
   color: var(--mute);
 }
+/* 精算結果の端数（普段は畳む） */
+.bdet.rnd {
+  margin: 0 0 8px;
+}
+.bdet.rnd .chips {
+  margin-top: 6px;
+}
+/* 誰が誰に払うか：「精算する」は1つだけ大きく、ほかの操作は下に小さく（切り替えボタンに見えないように） */
+.paycalc {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+.acts.paysub {
+  margin-top: 8px;
+}
 
 /* 場代など：各人の受け取り／支払い */
 .ynets {
