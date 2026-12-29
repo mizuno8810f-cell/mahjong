@@ -75,7 +75,30 @@ const guideSave = () => {
   try {
     localStorage.setItem("mj-guide", JSON.stringify(guide));
   } catch (e) {}
+  rGuideBtn();
 };
+// 卓の上のバーの「ガイド」トグル：オンにすると、卓の中の各画面のガイドをもう一度出す
+function rGuideBtn() {
+  const b = $("#guidebtn");
+  if (!b) return;
+  b.classList.toggle("on", !!guide.on);
+  b.setAttribute("aria-pressed", guide.on ? "true" : "false");
+  b.textContent = guide.on ? "ガイドモード ON" : "ガイドモード OFF";
+}
+document.addEventListener("DOMContentLoaded", rGuideBtn);
+if (document.readyState !== "loading") setTimeout(rGuideBtn);
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#guidebtn")) return;
+  if (guide.on) {
+    guide.on = false;
+    guideSave();
+    if (gNow) gEnd();
+    return;
+  }
+  guide = { on: true, seen: { home: 1 } }; // 卓の中の画面は全部まだ見ていないことにする
+  guideSave();
+  guideCheck(padEl && padScore() ? "pad" : $("#pay") && !$("#pay").hidden ? "pay" : S.mode);
+});
 
 // メイン画面を出したとき（sync.js の doRoute から呼ぶ）。このタブで1回だけ聞く
 let gAsking = false; // 聞いている間は吹き出しを出さない
@@ -153,12 +176,14 @@ function gShow() {
       if (b.dataset.gd === "stop") {
         guide.on = false;
         guideSave();
-        return gEnd();
+        gEnd();
+        return gOffTip();
       }
       gNext();
     });
   }
   const last = gNow.i === gNow.steps.length - 1;
+  g.querySelector("[data-gd=stop]").hidden = !!gNow.tip;
   const tx = g.querySelector(".gtx");
   if (t.html) tx.innerHTML = t.html;
   else tx.innerHTML = `<p>${esc(t.text)}</p>`;
@@ -208,9 +233,25 @@ function gPlace() {
   bub.classList.toggle("up", !below);
   bub.style.setProperty("--ax", Math.min(bw - 20, Math.max(20, r.left + r.width / 2 - left)) + "px");
 }
+// 「ガイドをやめる」を押したあと：いつでもオンにできることを知らせる（1つだけの吹き出し）
+function gOffTip() {
+  const inRoom = room && !$("#guidebtn").closest("[hidden]");
+  gNow = {
+    name: "off",
+    tip: true,
+    steps: [
+      inRoom
+        ? { sel: "#guidebtn", text: "ガイドモードをオフにしました。この「ガイドモード」のボタンで、いつでもガイドモードをオンにできます。" }
+        : { text: "ガイドモードをオフにしました。卓に入ったあと、上のバーの「ガイドモード」のボタンで、いつでもガイドモードをオンにできます。" },
+    ],
+    i: 0,
+  };
+  setTimeout(gShow, 100);
+}
 function gNext() {
   if (!gNow) return;
   if (++gNow.i >= gNow.steps.length) {
+    if (gNow.tip) return gEnd();
     guide.seen[gNow.name] = 1;
     guideSave();
     return gEnd();

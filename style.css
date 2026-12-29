@@ -650,7 +650,15 @@ main[hidden] {
 .rb-acts {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
+}
+/* 卓の上のバーの「ガイド」トグル（オンのときは白地） */
+.roombar .btn.gtog.on {
+  background: #fff;
+  color: var(--acc);
+  border-color: #fff;
 }
 .sync {
   font-size: 12px;
@@ -1562,6 +1570,9 @@ body.padopen {
   display: flex;
   justify-content: space-between;
   gap: 8px;
+}
+#guide .gacts [data-gd="next"] {
+  margin-left: auto;
 }
 
 /* リンクで送られた卓（メイン画面のいちばん上。少し目立たせる） */
