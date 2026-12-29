@@ -267,6 +267,6 @@ function calc() {
     ),
   ].join("\n");
   // 「誰が誰に払うか」を開いていれば、場代の欄も最新にする（自分やほかの人が精算の入力を変えたとき）
-  if (typeof payState !== "undefined" && payState && payState.open && payState.room === room && $("#pay").innerHTML) payFeeUpd();
+  if (typeof payState !== "undefined" && payState && payState.open && payState.room === room && $("#pay").innerHTML) payUpd();
   save();
 }

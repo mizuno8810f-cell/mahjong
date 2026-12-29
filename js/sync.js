@@ -42,7 +42,7 @@ function checkRO() {
     pend = {};
     keepPend();
     applyRO();
-    rPay(); // 閲覧のみになったら「誰が誰に払うか」の入力と結果を消す
+    rPay(); // 閲覧のみになったら「誰が誰に払うか」の入力画面を出さない
   }
 }
 setInterval(checkRO, 60000);
@@ -69,8 +69,8 @@ const canon = (v) =>
       : x,
   );
 const eq = (a, b) => canon(a) === canon(b);
-const SCAL = ["rateMode", "custom", "fee", "weightOn", "exOn", "exPayer", "unit", "ptUnit", "rules"],
-  PF = ["name", "sign", "score", "paid", "weight"],
+const SCAL = ["rateMode", "custom", "fee", "weightOn", "exOn", "exPayer", "unit", "ptUnit", "rules", "payDone"],
+  PF = ["name", "sign", "score", "paid", "weight", "adj", "adjSign"],
   IF = ["label", "amount", "payer"];
 const homeMsg = (t) => {
   $("#homemsg").textContent = t;
@@ -124,6 +124,9 @@ const DEF = {
   score: "",
   paid: "",
   weight: "1",
+  adj: "",
+  adjSign: 1,
+  payDone: false,
   label: "",
   amount: "",
   payer: "fee",
@@ -156,7 +159,7 @@ function unflat(m) {
     if (m[k] != null) st[k] = typeof m[k] === "object" ? JSON.parse(JSON.stringify(m[k])) : m[k];
   });
   st.players = (m["order:players"] || []).map((id) => {
-    const p = { id, name: "", sign: 1, score: "", paid: "", weight: "1" };
+    const p = { id, name: "", sign: 1, score: "", paid: "", weight: "1", adj: "", adjSign: 1 };
     PF.forEach((f) => {
       if (m[`p:${id}:${f}`] != null) p[f] = m[`p:${id}:${f}`];
     });

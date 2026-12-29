@@ -77,7 +77,7 @@ function rPrev() {
   let h = `<div class="pvh">精算結果</div>${t ? t.outerHTML : '<div class="pvw">最終スコアを入力すると、ここに結果が出ます</div>'}`;
   if (padSigned()) {
     // 誰が誰に払うかの欄：入力の合計が0になっているか
-    const sum = S.players.reduce((a, p) => a + payVal(((payState && payState.vals) || {})[p.id]), 0);
+    const sum = S.players.reduce((a, p) => a + payAdj(p), 0);
     h += Math.abs(sum) < 0.5 ? '<div class="pvok">入力の合計 ±0円 ✓</div>' : `<div class="pvw">入力の合計 ${fyen(sum)}：0になるように入れてください</div>`;
   }
   el.innerHTML = h;

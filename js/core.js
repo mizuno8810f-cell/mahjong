@@ -6,7 +6,7 @@ const $ = (s) => document.querySelector(s);
 const KEY = "mj-ui-v1";
 let seq = 0;
 const nid = () => "i" + Date.now().toString(36) + seq++ + Math.random().toString(36).slice(2, 7); // 複数の端末で同時に作ってもぶつからないようにランダムを足す
-const mkP = () => ({ id: nid(), name: "", sign: 1, score: "", paid: "", weight: "1" });
+const mkP = () => ({ id: nid(), name: "", sign: 1, score: "", paid: "", weight: "1", adj: "", adjSign: 1 }); // adj・adjSign：誰が誰に払うかの調整用（円）
 const fresh = () => ({
   // 最初の4人のIDは決め打ち（卓を開いたことのない端末がオフラインで入力しても、DBの同じ人の欄に入るように）
   players: [1, 2, 3, 4].map((i) => ({ ...mkP(), id: "p" + i })),
@@ -21,6 +21,7 @@ const fresh = () => ({
   games: [],
   mode: "seisan",
   rules: null,
+  payDone: false, // 誰が誰に払うか：「精算する」を押して結果を出している
 });
 let S = fresh();
 // 端末ごとに覚えておくのは表示中のタブだけ（入力内容は卓ごとに DB に保存）
