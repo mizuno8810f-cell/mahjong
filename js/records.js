@@ -235,6 +235,7 @@ $("#rec").addEventListener("click", async (e) => {
     });
   if (a === "open") {
     recClose();
+    direct = true; // 実績から開くときは、メイン画面を挟まずにそのまま卓へ
     location.hash = "#" + pad(+b.dataset.room);
   }
 });

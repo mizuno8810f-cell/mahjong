@@ -1525,8 +1525,36 @@ body.padopen {
 #guide .gbub p {
   margin: 0 0 8px;
 }
+/* 場所のない説明（できること・メイン画面）：画面の真ん中に。長いときは中だけスクロール */
+#guide .gbub.mid::before {
+  display: none;
+}
+#guide .gbub.mid .gtx {
+  max-height: calc(100vh - 140px);
+  max-height: calc(100dvh - 140px);
+  overflow-y: auto;
+}
+#guide .gtx h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 800;
+}
+#guide .gtx img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 0 10px;
+  border-radius: 10px;
+  border: 1px solid #ececf0;
+}
 #guide .gacts {
   display: flex;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* リンクで送られた卓（メイン画面のいちばん上。少し目立たせる） */
+.card.linkcard {
+  border: 2px solid var(--acc);
+  background: #fff8e6;
 }

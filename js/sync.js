@@ -636,7 +636,9 @@ async function enter(no) {
       1500,
     );
   if (Object.keys(pend).length) flush();
-  guideAsk(no); // 利用ガイドを表示するか聞く（guide.js）
+  try {
+    sessionStorage.setItem("mj-in", String(no)); // このタブで入った卓（読み込み直したときは、メイン画面を挟まずにそのまま開く）
+  } catch (e) {}
 }
 // リアルタイム接続。切れたら2秒後につなぎ直し、取りこぼしを読み直す
 function openChan(no) {
@@ -685,6 +687,9 @@ function openChan(no) {
     });
 }
 async function leave() {
+  try {
+    sessionStorage.removeItem("mj-in");
+  } catch (e) {}
   if (ptimer) {
     clearTimeout(ptimer);
     ptimer = 0;
@@ -736,13 +741,14 @@ async function checkResume() {
       localStorage.removeItem("mj-last"); // なくなった卓・閲覧のみになった卓は出さない
       return;
     }
-    if (room) return;
+    if (room || last.no === linkNo) return; // リンクで送られた卓と同じなら、そちらだけ出す
     $("#resumeNo").textContent = pad(last.no);
     el.hidden = false;
   } catch (e) {}
 }
 // 卓を開く（URLが同じで画面が切り替わらないとき＝開けなかった卓をもう一度開くときは、開き直す）
 function openNo(no) {
+  direct = true;
   const h = "#" + pad(no);
   if (location.hash === h) retryEnter();
   else location.hash = h;
@@ -750,16 +756,48 @@ function openNo(no) {
 $("#resumeBtn").addEventListener("click", () => {
   openNo(+$("#resumeNo").textContent);
 });
+// リンク（卓番号付きのURL）から開いたときは、すぐ卓に入らず、まずメイン画面に「リンクで送られた卓」を出す。
+// アプリの中の操作（新しい卓を作る・部屋IDで参加・続きから開く・この卓に入る）と、このタブで入っていた卓の読み込み直しは、そのまま開く
+let direct = false,
+  linkNo = 0;
+const inTab = (no) => {
+  try {
+    return sessionStorage.getItem("mj-in") === String(no);
+  } catch (e) {
+    return false;
+  }
+};
+function rLinkCard() {
+  $("#linkcard").hidden = !linkNo || !!room;
+  if (linkNo) $("#linkNo").textContent = pad(linkNo);
+}
 async function doRoute() {
   const m = location.hash.match(/^#(\d{1,10})$/),
     no = m ? +m[1] : 0;
-  if (no && no !== room) {
+  const go = direct || inTab(no);
+  direct = false;
+  if (no && no !== room && !go) {
     if (room) await leave();
-    await enter(no);
-  } else if (!no && room) await leave();
+    linkNo = no;
+  } else {
+    linkNo = 0;
+    if (no && no !== room) {
+      if (room) await leave();
+      await enter(no);
+    } else if (!no && room) await leave();
+  }
   rMode();
-  if (!room) checkResume();
+  rLinkCard();
+  if (!room) {
+    checkResume();
+    // 利用ガイドを表示するか聞く（guide.js。起動直後でまだ読み込まれていなければ、読み込み終わってから）
+    if (typeof guideHome === "function") guideHome();
+    else addEventListener("DOMContentLoaded", () => !room && guideHome(), { once: true });
+  }
 }
+$("#linkgo").addEventListener("click", () => {
+  if (linkNo) openNo(linkNo);
+});
 window.addEventListener("hashchange", route);
 // 開けなかった卓を開き直す（URLの卓番号はそのまま）
 // 開けなかった卓を開き直す（URLの卓番号はそのまま）。「電波がありません」を出している間なら「開き直す」と同じ
@@ -848,6 +886,7 @@ $("#create").addEventListener("click", async () => {
     const id = 100000 + Math.floor(Math.random() * 900000);
     const r = await sb.from("mj_rooms").insert({ id }).select("id").single();
     if (!r.error) {
+      direct = true;
       location.hash = "#" + pad(r.data.id);
       return;
     }

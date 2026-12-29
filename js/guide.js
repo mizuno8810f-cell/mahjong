@@ -1,36 +1,52 @@
-// 利用ガイド：卓を作ったとき・卓に入ったときに「ガイドを表示しますか？」と聞き、
-// 「表示する」なら、各画面（スコア記録・精算・スコアのキーパッド・誰が誰に払うか）を開いたときに、吹き出しで使い方を順に出す。
+// 利用ガイド：メイン画面を出したときに「ガイドを表示しますか？」と聞き、
+// 「表示する」なら、メイン画面（できること・メイン画面・入り方）と、各画面（スコア記録・精算・スコアのキーパッド・誰が誰に払うか）を開いたときに、吹き出しで使い方を順に出す。
 // このファイルは index.html から読み込む（読み込み順は index.html の <script> の順。main の後）。
 //
 // ・ガイドの状態はこの端末だけ（localStorage `mj-guide`：{ on, seen: { 画面: 1 } }）。各画面は1回ずつ出す
-// ・同じタブで読み込み直したときは聞き直さない（sessionStorage `mj-guide-asked` に卓番号）
+// ・聞くのはこのタブで1回だけ（sessionStorage `mj-guide-asked`）
 
+// 吹き出し1つ＝{ sel：説明する場所（なければ画面の真ん中に出す）, text：文, html：画像つきの説明, up：明るくする範囲を広げる親 }
+const INTRO = `<h3>雀帳でできること</h3>
+<p>📱 <b>スコアをみんなのスマホで入力・共有</b>：入力はリアルタイムでみんなの画面に反映されます。紙に書かなくていいし、紙を見に行かなくても自分のスマホでスコアを確認できます。</p>
+<img src="guide/score.png" alt="スコア記録の画面" width="328" height="277">
+<p>🧮 <b>便利ツールでスコアの計算が楽に</b>：終わったときの点数からスコアを計算できます。</p>
+<p>💴 <b>場代の計算もできる</b>：誰がいくら立て替えたかを入れると、終わったあとの「誰が誰に何円払う？」がすぐわかります。フード・ドリンクなどの個別費用にも対応しています。</p>
+<img src="guide/seisan.png" alt="精算結果" width="328" height="214">
+<img src="guide/pay.png" alt="誰が誰に何円払うか" width="328" height="116">`;
 const GUIDES = {
+  home: () => [
+    { html: INTRO },
+    { text: "ここがメイン画面です。卓（みんなでスコアを入れる場所）を作ったり、メンバーの卓に入ったり、今までの実績を見たりできます。" },
+    linkNo
+      ? { sel: "#linkcard", text: "リンクで送られた卓に入りたいときは、ここの「この卓に入る」を押してください。" }
+      : { sel: "#joinno", up: ".card", text: "メンバーの卓に入りたいときは、教えてもらった部屋ID（6桁）を入れて「参加」を押してください。" },
+    { sel: "#create", up: ".card", text: "自分で新しい卓を作る人（代表者）は、ここを押してください。卓ができたら「URLをコピー」でメンバーに送ります。" },
+  ],
   games: [
-    ["#tabs", "「スコア記録」と「精算」の画面を、ここで切り替えます。"],
-    ["#members2", "メンバーの名前を入れます。人数は右上の − ＋ で変えられます（精算と共通）。"],
-    ["[data-k=gv]", "1半荘ごとのスコア（例 +22.5）をここに入れます。タップすると専用のキーパッドが開きます。"],
-    ["[data-act=gadd]", "半荘を増やすときはここを押します。表の左の番号を押すと、その半荘を削除できます。"],
-    ["#share", "「URLをコピー」してメンバーに送ると、開くだけで同じ卓に入れます。入力はみんなの画面にすぐ反映されます。"],
+    { sel: "#tabs", text: "「スコア記録」と「精算」の画面を、ここで切り替えます。" },
+    { sel: "#members2", text: "メンバーの名前を入れます。人数は右上の − ＋ で変えられます（精算と共通）。" },
+    { sel: "[data-k=gv]", text: "1半荘ごとのスコア（例 +22.5）をここに入れます。タップすると専用のキーパッドが開きます。" },
+    { sel: "[data-act=gadd]", text: "半荘を増やすときはここを押します。表の左の番号を押すと、その半荘を削除できます。" },
+    { sel: "#share", text: "「URLをコピー」してメンバーに送ると、開くだけで同じ卓に入れます。入力はみんなの画面にすぐ反映されます。" },
   ],
   pad: [
-    ["#cpx [data-cp=auto]", "合計を0に（自動）：ほかの人の入力に合わせて、合計が0になるスコアが自動で入ります。全員が入れるまでは空欄です。"],
-    ["#cpx [data-cp=out]", "未参加：その半荘に入っていない人は、ここを押すと「-」になります。"],
-    ["#cpx [data-cp=tool]", "点数⇔スコア：終わったときの点数からスコアを計算できます（スコアから点数も）。"],
-    ["#cpad [data-cp=ok]", "打ち終わったら「入れる」を押します。"],
+    { sel: "#cpx [data-cp=auto]", text: "合計を0に（自動）：ほかの人の入力に合わせて、合計が0になるスコアが自動で入ります。全員が入れるまでは空欄です。" },
+    { sel: "#cpx [data-cp=out]", text: "未参加：その半荘に入っていない人は、ここを押すと「-」になります。" },
+    { sel: "#cpx [data-cp=tool]", text: "点数⇔スコア：終わったときの点数からスコアを計算できます（スコアから点数も）。" },
+    { sel: "#cpad [data-cp=ok]", text: "打ち終わったら「入れる」を押します。" },
   ],
   seisan: [
-    ["#gimport", "スコア記録の合計を、下の「最終スコア」にまとめて取り込みます。"],
-    ["#custom", "レート（スコア1あたりのpt）を選びます。", ".card"],
-    ["#scores", "1日の合計スコアです。取り込まずに直接入れることもできます。"],
-    ["#fee", "場代の合計と、誰がいくら立て替えたかを入れます。", ".card"],
-    ["#transfers", "精算結果：人ごとの pt と、場代などの±円が出ます。"],
-    ["#payopen", "誰が誰に何円払うかは、ここから計算できます。"],
+    { sel: "#gimport", text: "スコア記録の合計を、下の「最終スコア」にまとめて取り込みます。" },
+    { sel: "#custom", up: ".card", text: "レート（スコア1あたりのpt）を選びます。" },
+    { sel: "#scores", text: "1日の合計スコアです。取り込まずに直接入れることもできます。" },
+    { sel: "#fee", up: ".card", text: "場代の合計と、誰がいくら立て替えたかを入れます。" },
+    { sel: "#transfers", text: "精算結果：人ごとの pt と、場代などの±円が出ます。" },
+    { sel: "#payopen", text: "誰が誰に何円払うかは、ここから計算できます。" },
   ],
   pay: [
-    [".payfee", "場代などの±円は、精算の入力から自動で入ります。"],
-    ["[data-pay=v]", "ほかに受け取る額は＋、払う額は−で、「調整用」に入れます。"],
-    [".paycalc", "「精算する」を押すと、誰が誰に何円払うかが出ます。"],
+    { sel: ".payfee", text: "場代などの±円は、精算の入力から自動で入ります。" },
+    { sel: "[data-pay=v]", text: "ほかに受け取る額は＋、払う額は−で、「調整用」に入れます。" },
+    { sel: ".paycalc", text: "「精算する」を押すと、誰が誰に何円払うかが出ます。" },
   ],
 };
 let guide = { on: false, seen: {} };
@@ -43,18 +59,19 @@ const guideSave = () => {
   } catch (e) {}
 };
 
-// 卓を開いたあと（sync.js の enter から呼ぶ）
+// メイン画面を出したとき（sync.js の doRoute から呼ぶ）。このタブで1回だけ聞く
 let gAsking = false; // 聞いている間は吹き出しを出さない
-function guideAsk(no) {
-  if (ro) return; // 閲覧のみの卓では聞かない
+function guideHome() {
+  let asked = false;
   try {
-    if (sessionStorage.getItem("mj-guide-asked") === String(no)) return;
-    sessionStorage.setItem("mj-guide-asked", String(no));
+    asked = !!sessionStorage.getItem("mj-guide-asked");
+    sessionStorage.setItem("mj-guide-asked", "1");
   } catch (e) {}
+  if (asked) return guideCheck("home");
   gAsking = true;
   setTimeout(() => {
-    if (room !== no || !$("#dlg").hidden) return (gAsking = false);
-    ask("使い方のガイドを表示しますか？\n「表示する」にすると、各画面を開いたときに吹き出しで使い方を説明します。", {
+    if (room || !$("#dlg").hidden) return (gAsking = false);
+    ask("使い方のガイドを表示しますか？\n「表示する」にすると、このアプリでできることと、各画面の使い方を吹き出しで説明します。", {
       title: "利用ガイド",
       ok: "表示する",
       cancel: "いらない",
@@ -62,7 +79,7 @@ function guideAsk(no) {
       gAsking = false;
       guide = { on: v, seen: {} };
       guideSave();
-      if (v) guideCheck(S.mode);
+      if (v) guideCheck(room ? S.mode : "home");
     });
   }, 300);
 }
@@ -70,25 +87,29 @@ function guideAsk(no) {
 // 画面を開いたときに呼ぶ。ガイドがオンで、その画面がまだなら出す
 let gNow = null; // { name, steps, i }
 function guideCheck(name) {
-  if (!guide.on || guide.seen[name] || gNow || gAsking || !room || ro || !$("#dlg").hidden) return;
-  const steps = (GUIDES[name] || []).filter(([s]) => {
-    const el = document.querySelector(s);
-    return el && el.offsetParent !== null;
-  });
+  if (!guide.on || guide.seen[name] || gNow || gAsking || !$("#dlg").hidden) return;
+  if (name === "home" ? room : !room || ro) return;
+  const g = GUIDES[name],
+    steps = (typeof g === "function" ? g() : g || []).filter((t) => {
+      if (!t.sel) return true;
+      const el = document.querySelector(t.sel);
+      return el && el.offsetParent !== null;
+    });
   if (!steps.length) return;
   gNow = { name, steps, i: 0 };
   setTimeout(gShow, name === "pad" ? 350 : 100); // キーパッドは開いてスクロールが終わってから
 }
 function gTarget() {
-  const [s, , up] = gNow.steps[gNow.i],
-    el = document.querySelector(s);
-  return el && up ? el.closest(up) || el : el;
+  const t = gNow.steps[gNow.i],
+    el = t.sel && document.querySelector(t.sel);
+  return el && t.up ? el.closest(t.up) || el : el;
 }
 function gShow() {
   if (!gNow) return;
-  const el = gTarget();
-  if (!el || el.offsetParent === null) return gNext();
-  if (gNow.name !== "pad") {
+  const t = gNow.steps[gNow.i],
+    el = gTarget();
+  if (t.sel && (!el || el.offsetParent === null)) return gNext();
+  if (el && gNow.name !== "pad") {
     const r = el.getBoundingClientRect();
     if (r.top < 70 || r.bottom > innerHeight - 160) el.scrollIntoView({ block: "center" });
   }
@@ -96,7 +117,7 @@ function gShow() {
   if (!g) {
     g = document.createElement("div");
     g.id = "guide";
-    g.innerHTML = `<div class="gspot"></div><div class="gbub" role="dialog" aria-live="polite"><p></p><div class="gacts"><button class="btn sm" data-gd="stop">ガイドをやめる</button><button class="btn sm pri" data-gd="next"></button></div></div>`;
+    g.innerHTML = `<div class="gspot"></div><div class="gbub" role="dialog" aria-live="polite"><div class="gtx"></div><div class="gacts"><button class="btn sm" data-gd="stop">ガイドをやめる</button><button class="btn sm pri" data-gd="next"></button></div></div>`;
     document.body.appendChild(g);
     // 押してもキーパッドの欄からフォーカスを外さない（キーパッドが閉じないように）
     g.addEventListener("pointerdown", (e) => e.preventDefault());
@@ -112,7 +133,10 @@ function gShow() {
     });
   }
   const last = gNow.i === gNow.steps.length - 1;
-  g.querySelector("p").textContent = gNow.steps[gNow.i][1];
+  const tx = g.querySelector(".gtx");
+  if (t.html) tx.innerHTML = t.html;
+  else tx.innerHTML = `<p>${esc(t.text)}</p>`;
+  tx.scrollTop = 0;
   g.querySelector("[data-gd=next]").textContent = last ? "OK" : `次へ（${gNow.i + 1}/${gNow.steps.length}）`;
   g.hidden = false;
   gPlace();
@@ -121,12 +145,20 @@ function gShow() {
 function gPlace() {
   const g = $("#guide");
   if (!gNow || !g || g.hidden) return;
-  const el = gTarget();
-  if (!el) return;
-  const r = el.getBoundingClientRect(),
+  const el = gTarget(),
     sp = g.querySelector(".gspot"),
     bub = g.querySelector(".gbub"),
     m = 6;
+  // 場所のない説明（できること・メイン画面）は、画面の真ん中に大きめに出す
+  bub.classList.toggle("mid", !el);
+  if (!el) {
+    Object.assign(sp.style, { left: "50%", top: "50%", width: "0px", height: "0px" });
+    const bw = Math.min(400, innerWidth - 24);
+    Object.assign(bub.style, { width: bw + "px", left: (innerWidth - bw) / 2 + "px", top: "" });
+    bub.style.top = Math.max(12, (innerHeight - bub.offsetHeight) / 2) + "px";
+    return;
+  }
+  const r = el.getBoundingClientRect();
   Object.assign(sp.style, { left: r.left - m + "px", top: r.top - m + "px", width: r.width + m * 2 + "px", height: r.height + m * 2 + "px" });
   const bw = Math.min(320, innerWidth - 24),
     bh = bub.offsetHeight,
