@@ -1625,3 +1625,29 @@ html.guiding body {
 .yrow.ytot {
   grid-template-columns: minmax(0, 1fr) auto;
 }
+/* ご意見：満足度の4つの顔 */
+.fbface {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.fbface .btn {
+  font-size: 26px;
+  padding: 8px 0;
+}
+.fbface .btn.on {
+  background: var(--accent-soft, #fff3d6);
+  border-color: var(--accent, #f5a800);
+  box-shadow: 0 0 0 2px var(--accent, #f5a800) inset;
+}
+#fbtext {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid #ddd;
+  resize: vertical;
+}

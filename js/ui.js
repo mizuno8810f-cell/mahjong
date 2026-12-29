@@ -101,6 +101,7 @@ function fb(t) {
   } catch (e) {}
   a.remove();
   $("#cmsg").textContent = ok ? "コピーしました" : "コピーできませんでした。表を長押しで選択してください";
+  if (ok && typeof fbAsk === "function") fbAsk(); // 終わったところで、ご意見を聞く（feedback.js）
 }
 
 // ===== ホーム画面に追加 =====

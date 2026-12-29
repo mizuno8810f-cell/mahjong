@@ -13,6 +13,7 @@ function rMode() {
   $("#reset2").hidden = !r;
   $("#guidebtnH").hidden = r; // メイン画面のガイドモード（卓の中は上のバーにある）
   $("#helpH").hidden = r;
+  $("#fbH").hidden = r; // ご意見（卓の中は上のバーにある）
   $("#m-seisan").hidden = !r || S.mode !== "seisan";
   $("#m-games").hidden = !r || S.mode !== "games";
   if (r) $("#roomno").textContent = pad(room);
@@ -331,6 +332,7 @@ document.addEventListener("click", (e) => {
     const t = calc.text;
     const done = () => {
       $("#cmsg").textContent = "コピーしました";
+      if (typeof fbAsk === "function") fbAsk(); // 終わったところで、ご意見を聞く（feedback.js）
     };
     try {
       navigator.clipboard.writeText(t).then(done, () => fb(t));

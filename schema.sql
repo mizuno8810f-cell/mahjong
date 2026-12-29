@@ -164,3 +164,21 @@ begin
   return n1 + n2;
 end $$;
 grant execute on function public.mj_purge_pay() to anon;
+
+-- ===== ご意見（フィードバック） =====
+-- アプリの「💬 ご意見」から送られた内容。だれでも送れる（insert のみ）。読むのは Supabase のダッシュボード（Table Editor）から
+-- rating：満足度 1（😞）〜4（😄）。screen：送った画面（メイン・スコア記録・精算）。asked：アプリから聞いて送られたか
+-- 名前やIDは入れない。room_id は卓が消えても残す（外部キーにしない）
+create table if not exists public.mj_feedback (
+  id         bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  rating     smallint check (rating between 1 and 4),
+  body       text check (char_length(body) <= 1000),
+  screen     text check (char_length(screen) <= 20),
+  room_id    bigint,
+  asked      boolean not null default false,
+  check (rating is not null or body is not null)
+);
+alter table public.mj_feedback enable row level security;
+drop policy if exists "anon insert mj_feedback" on public.mj_feedback;
+create policy "anon insert mj_feedback" on public.mj_feedback for insert with check (true);

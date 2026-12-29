@@ -133,6 +133,7 @@ const HELP = [
   ["#create, [data-help=create]", G("home", "#create")],
   ["#join, [data-help=join]", G("home", "#joinno")],
   ["#recbtn, [data-help=rec]", G("home", "#recbtn")],
+  ["#fbH, #fbbtn", "ご意見：使ってみた感想や、困ったこと・ほしい機能などを送れます。お名前やIDは送られません。"],
   ["#applink", G("home", "#applink")],
   // メンバー
   ["#minus2, #minus", "人数を1人減らします（スコア記録と精算で共通）。"],
