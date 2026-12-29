@@ -113,6 +113,23 @@ document.addEventListener("click", (e) => {
 // ===== ボタンの長押し（0.5秒）で、そのボタンの説明を出す =====
 // 上から順に探して、最初に当てはまった説明を出す（説明のないボタンは何もしない）
 const HELP = [
+  // 見出し・ラベル（data-help）
+  ["[data-help=hist]", "変更履歴：この卓の変更の記録です。「この時点に戻す」で、その時刻の内容に戻せます。"],
+  ["[data-help=link]", "開いたリンクの卓：開いたリンク（URL）の卓です。「この卓に入る」で入れます。"],
+  ["[data-help=resume]", "前回の卓：前に入っていた卓です。「続きから開く」で戻れます。"],
+  ["[data-help=create]", "新しい卓を作る：みんなでスコアを入れる卓を新しく作ります。自分で卓を作る人（代表者）が使います。"],
+  ["[data-help=join]", "部屋IDで参加：部屋ID（6桁）を教えてもらったときは、ここに入れて「参加」を押します。"],
+  ["[data-help=rec]", "今までの実績：専用のIDを作成すれば、卓の画面の「📌 実績に記録」で記録した卓の結果（スコア・順位・精算）を、まとめて見られます。"],
+  ["[data-help=a2hs]", "ホーム画面に追加：このアプリをホーム画面に置いて、アプリのようにワンタップで開けるようにします。"],
+  ["[data-help=members]", "メンバー：代表者がメンバーの名前を入れます。人数は右の − ＋ で変えられます（スコア記録と精算で共通）。4麻を5人で交代しながら打つときも、5人にしておけば大丈夫です。"],
+  ["[data-help=rules]", "ルール：終わったときの点数からスコアを自動で計算する機能を使う場合は、代表者がここでルール（何麻か・持ち点・返し・ウマなど）を設定してください。"],
+  ["[data-help=scores]", "スコア記録：1半荘ごとのスコア（例 +22.5）を入れる表です。代表者がまとめて入れなくても、メンバーがそれぞれ自分のスマホで入れられます。スコアの欄をタップすると、専用のキーパッドが開きます。"],
+  ["[data-help=rate]", "レート：スコア1あたりの pt を選びます。"],
+  ["[data-help=final]", "最終スコア：1日の合計スコアです。「スコア記録から取り込む」で入れるか、直接入れます。"],
+  ["[data-help=fee]", "場代：場代の合計と、誰がいくら立て替えたかを入れます。"],
+  ["[data-help=weight]", "負担割合を調整する：途中参加の人や、場代を払わない人がいるときはチェックします。人ごとの割合（半分なら0.5、払わないなら0）で場代を分けられます。"],
+  ["[data-help=extra], [data-help=exon]", "個別費用：フード・ドリンクなど、人ごとにかかった費用を入れます。誰が立て替えたかも選べます。"],
+  ["[data-help=result]", "精算結果：人ごとの pt と、場代などの±円が出ます。"],
   // 上のバー
   [".gtog", "ガイドモード：ON にすると、各画面を開いたときに使い方の説明が出ます。OFF にすると出ません。"],
   [".ghow", "操作方法：わからないボタンの長押しのしかたと、いま開いている画面の使い方を説明します。"],
@@ -180,7 +197,7 @@ document.addEventListener(
   "pointerdown",
   (e) => {
     hpDone = false; // 前の長押しのあとの「押した」は、次に触れた時点で無効
-    const b = e.target.closest && e.target.closest("button");
+    const b = e.target.closest && e.target.closest("button, [data-help]"); // ボタンか、説明のある見出し・ラベル
     if (!b || b.closest("#guide") || gNow || gAsking || !$("#dlg").hidden) return;
     const t = helpText(b);
     if (!t) return;
@@ -224,7 +241,7 @@ document.addEventListener(
   true,
 );
 document.addEventListener("contextmenu", (e) => {
-  if (e.target.closest && e.target.closest("button")) e.preventDefault();
+  if (e.target.closest && e.target.closest("button, [data-help]")) e.preventDefault();
 });
 
 // メイン画面を出したとき（sync.js の doRoute から呼ぶ）。このタブで1回だけ聞く
