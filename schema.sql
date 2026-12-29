@@ -182,3 +182,41 @@ create table if not exists public.mj_feedback (
 alter table public.mj_feedback enable row level security;
 drop policy if exists "anon insert mj_feedback" on public.mj_feedback;
 create policy "anon insert mj_feedback" on public.mj_feedback for insert with check (true);
+
+-- ご意見を読む（合言葉つき）。アプリの公開用の鍵だけでは読めない
+-- 合言葉は、リクエストのヘッダー X-Feedback-Key で渡す（Claude Code の定期実行の環境に、ネットワークシークレットとして保存）。
+-- DB には合言葉そのものではなく、その SHA-256 だけを置く（mj_secret。ポリシーがないので、公開用の鍵では読み書きできない）
+create table if not exists public.mj_secret (
+  name text primary key,
+  hash text not null
+);
+alter table public.mj_secret enable row level security;
+
+-- p_since より後に届いたご意見を、古い順に返す。合言葉が違えばエラー
+create or replace function public.mj_feedback_read(p_since timestamptz default '1970-01-01')
+returns setof public.mj_feedback
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  k text := nullif(current_setting('request.headers', true), '')::json ->> 'x-feedback-key';
+begin
+  if k is null or not exists (
+    select 1 from mj_secret where name = 'feedback' and hash = encode(sha256(convert_to(k, 'UTF8')), 'hex')
+  ) then
+    raise exception '合言葉が違います' using errcode = '42501';
+  end if;
+  return query select * from mj_feedback f where f.created_at > p_since order by f.created_at;
+end $$;
+revoke all on function public.mj_feedback_read(timestamptz) from public;
+grant execute on function public.mj_feedback_read(timestamptz) to anon;
+
+-- 合言葉を作る：まだないときだけ作って、結果の欄に1回だけ表示する（何度実行しても変わらない。2回目以降は何も表示しない）
+-- 表示された合言葉は、Claude Code の画面の入力欄に入れる（ほかの場所には貼らない）。
+-- 作り直すとき：delete from public.mj_secret where name = 'feedback'; を実行してから、この文をもう一度実行する
+with k as (select replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') as key)
+insert into public.mj_secret (name, hash)
+select 'feedback', encode(sha256(convert_to(key, 'UTF8')), 'hex') from k
+on conflict (name) do nothing
+returning (select key from k) as "ご意見を読む合言葉（この1回だけ表示）";
