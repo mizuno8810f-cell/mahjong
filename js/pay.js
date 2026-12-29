@@ -82,8 +82,8 @@ function rPay() {
   const vals = payState.vals || {};
   $("#pay").innerHTML = `<div class="rsh">誰が誰に払うかを計算</div>
   <p class="note warn paywarn">⚠ 賭け麻雀（お金を賭けること）は法律で禁止されています。絶対にやめましょう。<br>この計算は、場代などの立替を精算するためのものです。</p>
-  <p class="hint" style="margin:6px 0 0">場代は精算の入力から自動で入ります。ほかに受け取る額は＋、払う額は−で「調整用」に入れてください（円）。</p>
-  <div class="payrow payhd"><span></span><span>場代(円)</span><span>調整用(円)</span></div>
+  <p class="hint" style="margin:6px 0 0">場代などは精算の入力から自動で入ります。ほかに受け取る額は＋、払う額は−で「調整用」に入れてください（円）。</p>
+  <div class="payrow payhd"><span></span><span>場代など(円)</span><span>調整用(円)</span></div>
   ${S.players
     .map((p, i) => {
       const c = vals[p.id] || { sign: 1, v: "" };
