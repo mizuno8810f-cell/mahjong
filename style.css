@@ -1558,3 +1558,9 @@ body.padopen {
   border: 2px solid var(--acc);
   background: #fff8e6;
 }
+/* ガイド中：画面のスクロール・タップを止める（タップは #guide が画面全体を覆って受け止める） */
+html.guiding,
+html.guiding body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}

@@ -128,6 +128,13 @@ function gShow() {
     document.body.appendChild(g);
     // 押してもキーパッドの欄からフォーカスを外さない（キーパッドが閉じないように）
     g.addEventListener("pointerdown", (e) => e.preventDefault());
+    // ガイド中は画面のスクロールもさせない（「できること」の説明の中だけはスクロールできる）
+    const stopScroll = (e) => {
+      const tx = e.target.closest && e.target.closest(".gtx");
+      if (!tx || tx.scrollHeight <= tx.clientHeight) e.preventDefault();
+    };
+    g.addEventListener("touchmove", stopScroll, { passive: false });
+    g.addEventListener("wheel", stopScroll, { passive: false });
     g.addEventListener("click", (e) => {
       const b = e.target.closest("[data-gd]");
       if (!b) return;
@@ -146,6 +153,7 @@ function gShow() {
   tx.scrollTop = 0;
   g.querySelector("[data-gd=next]").textContent = last ? "OK" : `次へ（${gNow.i + 1}/${gNow.steps.length}）`;
   g.hidden = false;
+  document.documentElement.classList.add("guiding"); // ガイド中は操作全般を止める（下の keydown と style.css）
   gPlace();
 }
 // 吹き出しを対象の上か下に置く（下に入らなければ上）
@@ -188,6 +196,7 @@ function gNext() {
 function gEnd() {
   const g = $("#guide");
   if (g) g.hidden = true;
+  document.documentElement.classList.remove("guiding");
   const n = gNow && gNow.name;
   gNow = null;
   // スコア記録のガイドのあと、キーパッドが開いていればそのまま続ける
@@ -195,3 +204,13 @@ function gEnd() {
 }
 addEventListener("scroll", gPlace, { passive: true });
 addEventListener("resize", gPlace);
+// ガイド中はキーボードの操作も止める（吹き出しのボタンの操作だけ通す）
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (!gNow || (e.target.closest && e.target.closest("#guide"))) return;
+    e.preventDefault();
+    e.stopPropagation();
+  },
+  true,
+);
