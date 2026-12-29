@@ -1499,7 +1499,8 @@ body.padopen {
 }
 /* ボタンの長押しで説明を出すので、長押しの文字選択・メニューを出さない */
 button,
-[data-help] {
+[data-help],
+[data-help] * {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;

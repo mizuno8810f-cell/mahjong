@@ -218,7 +218,16 @@ document.addEventListener(
   },
   true,
 );
-["pointerup", "pointercancel"].forEach((t) =>
+// iPhone では、長押しで文字の選択が始まると pointercancel が来るので、それでは取りやめない（離したとき・動いたときだけ）
+document.addEventListener(
+  "touchmove",
+  (e) => {
+    const t = e.touches[0];
+    if (hpXY && t && Math.hypot(t.clientX - hpXY[0], t.clientY - hpXY[1]) > 10) clearTimeout(hpT);
+  },
+  true,
+);
+["pointerup", "touchend", "touchcancel"].forEach((t) =>
   document.addEventListener(
     t,
     () => {
@@ -240,6 +249,11 @@ document.addEventListener(
   },
   true,
 );
+// 長押しで文字の選択を始めない
+document.addEventListener("selectstart", (e) => {
+  const el = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+  if (el && el.closest("button, [data-help]")) e.preventDefault();
+});
 document.addEventListener("contextmenu", (e) => {
   if (e.target.closest && e.target.closest("button, [data-help]")) e.preventDefault();
 });
