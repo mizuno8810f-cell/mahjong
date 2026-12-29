@@ -887,6 +887,11 @@ $("#create").addEventListener("click", async () => {
     const r = await sb.from("mj_rooms").insert({ id }).select("id").single();
     if (!r.error) {
       direct = true;
+      // 新しく作った卓は、前に見ていたタブに関係なく「スコア記録」で開く
+      S.mode = "games";
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ mode: S.mode }));
+      } catch (e) {}
       location.hash = "#" + pad(r.data.id);
       return;
     }
