@@ -10,14 +10,17 @@ function rMode() {
   $("#m-home").hidden = r;
   $("#tabs").hidden = !r;
   $("#roombar").hidden = !r;
-  $("#reset2").hidden = !r;
   $("#guidebtnH").hidden = r; // メイン画面のガイドモード（卓の中は上のバーにある）
   $("#helpH").hidden = r;
   $("#fbH").hidden = r; // ご意見（卓の中は上のバーにある）
   $("#m-seisan").hidden = !r || S.mode !== "seisan";
   $("#m-games").hidden = !r || S.mode !== "games";
   if (r) $("#roomno").textContent = pad(room);
-  if (r && typeof guideCheck === "function") setTimeout(() => guideCheck(S.mode)); // 利用ガイド（その画面がまだなら）
+  if (r && typeof guideCheck === "function")
+    setTimeout(() => {
+      guideCheck(S.mode); // 利用ガイド（その画面がまだなら）
+      shareTip(); // 作った直後なら「メンバーにURLを送りましょう」
+    });
 }
 function all() {
   rMode();
@@ -341,24 +344,19 @@ document.addEventListener("click", (e) => {
     }
     return;
   }
-  if (b.id === "reset" || b.id === "reset2") {
+  if (b.id === "reset") {
     if (resetArm) {
       // 2回押したあとに、何が消えるかを出して確認する（卓の全員の画面から消えるため）
       resetArm = 0;
       b.textContent = "リセット";
-      const games = b.id === "reset2" && S.mode === "games",
-        n = S.games.filter((g) => !rowSt(g).none).length;
       return ask(
-        games
-          ? `スコア記録の全半荘（${n}半荘分）を消します。\n卓の全員の画面から消えます（履歴からは戻せます）。リセットしますか？`
-          : "精算の入力（名前・最終スコア・レート・場代・立替・個別費用・端数・誰が誰に払うかの調整用）を消し、人数を4人に戻します。\n卓の全員の画面から消えます（履歴からは戻せます）。リセットしますか？",
+        "精算の入力（名前・最終スコア・レート・場代・立替・個別費用・端数・誰が誰に払うかの調整用）を消し、人数を4人に戻します。\n卓の全員の画面から消えます（履歴からは戻せます）。リセットしますか？",
         {
           title: "リセットの確認",
           ok: "リセットする",
           danger: true,
           onOk: () => {
-            if (games) S.games = [];
-            else {
+            {
               const o = S;
               S = fresh();
               S.players.forEach((p, i) => {
@@ -503,3 +501,27 @@ try {
 } catch (e) {}
 rMode();
 route();
+
+// 卓の上のバーの「☰ メニュー」：ガイドモード・操作方法・ご意見・実績に記録・履歴をまとめる
+// byGuide：ガイドが開け閉めする（ガイドで開いたものだけ、ガイドが閉じる）
+let rbByGuide = false;
+function rbMenu(open, byGuide) {
+  const m = $("#rbmenu"),
+    b = $("#menubtn");
+  if (!m) return;
+  if (byGuide) {
+    if (open) {
+      if (m.hidden) rbByGuide = true;
+    } else if (!rbByGuide) return;
+    else rbByGuide = false;
+  } else rbByGuide = false;
+  m.hidden = !open;
+  b.setAttribute("aria-expanded", open ? "true" : "false");
+  b.classList.toggle("on", open);
+}
+document.addEventListener("click", (e) => {
+  if (document.documentElement.classList.contains("guiding")) return;
+  if (e.target.closest("#menubtn")) return rbMenu($("#rbmenu").hidden);
+  // メニューの中のボタンを押したとき・メニューの外を押したときは閉じる
+  if (!$("#rbmenu").hidden) rbMenu(false);
+});

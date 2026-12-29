@@ -35,6 +35,7 @@ const GUIDES = {
     { sel: "[data-k=gv]", text: "1半荘ごとのスコア（例 +22.5）を、表のスコアの欄に入れます。代表者がまとめて入れなくても、メンバーがそれぞれ自分のスマホで入れられます。スコアの欄をタップすると、専用のキーパッドが開きます。キーパッドでは、点数からスコアを計算したり、ほかの人の入力に合わせて合計が0になるスコアを自動で入れたりできます。" },
     { sel: "[data-act=gadd]", text: "半荘を増やすときは「＋ 半荘を追加」を押します。全員のスコアを入れ終わって合計が0になると、次の半荘の行は自動で増えます。表の左の番号を押すと、その半荘を削除できます。" },
     { sel: "#share", text: "「URLをコピー」してメンバーに送ると、開くだけで同じ卓に入れます。入力はみんなの画面にすぐ反映されます。" },
+    { sel: "#rbmenu", menu: true, text: "「☰ メニュー」を押すと、このボタンが出ます。ガイドモードのON／OFF、操作方法、ご意見、実績に記録（自分のIDに、この卓の結果を記録）、履歴（変更の記録・前の時点に戻す）です。" },
   ],
   pad: [
     {
@@ -119,7 +120,7 @@ const HELP = [
   [".gtog", "ガイドモード：ON にすると、各画面を開いたときに使い方の説明が出ます。OFF にすると出ません。"],
   [".ghow", "操作方法：わからないボタンの長押しのしかたと、いま開いている画面の使い方を説明します。"],
   ["#a2hsTop, #a2hsbtn, [data-help=a2hs]", G("home", "#a2hsbtn")],
-  ["#reset2", "リセット：いま開いているタブ（スコア記録か精算）の入力を消します。消す前に確認が出ます。"],
+  ["#menubtn", "メニュー：ガイドモード・操作方法・ご意見・実績に記録・履歴のボタンを出します。"],
   ["#linkbtn", "実績に記録：この卓の結果を、自分のIDの「今までの実績」に記録します。自分がどのプレイヤーだったかを選びます。"],
   ["#histbtn", "履歴：この卓の変更の記録です。前の時点の内容に戻すこともできます。"],
   ["#share", G("games", "#share")],
@@ -293,6 +294,7 @@ function guideCheck(name, force, pre) {
     steps = (typeof g === "function" ? g() : g || []).filter((t) => {
       if (!t.sel || t.opt) return true;
       const el = document.querySelector(t.sel);
+      if (t.menu) return !!el; // メニューの中は、閉じていても出す（出すときにメニューを開く）
       return el && el.offsetParent !== null;
     });
   if (pre) steps.unshift(pre);
@@ -308,7 +310,9 @@ function gTarget() {
 }
 function gShow() {
   if (!gNow) return;
-  const t = gNow.steps[gNow.i],
+  const t0 = gNow.steps[gNow.i];
+  rbMenu(!!t0.menu, true); // メニューの中のボタンを説明するときは、メニューを開いた状態にする
+  const t = t0,
     el = gTarget();
   if (t.sel && !t.opt && (!el || el.offsetParent === null)) return gNext();
   if (el && gNow.name !== "pad" && !el.closest("#cpad")) {
@@ -398,12 +402,31 @@ function gPlace() {
   bub.classList.toggle("up", !below);
   bub.style.setProperty("--ax", Math.min(bw - 20, Math.max(20, r.left + r.width / 2 - left)) + "px");
 }
+// ガイドが終わったあとに出すもの（作った直後の「メンバーにURLを送りましょう」など）
+let gAfter = null;
+// 新しく作った卓に入った直後：「URLをコピー」を指して、メンバーに送るよう1回だけ知らせる（ガイドモードの ON／OFF に関係なく）。
+// ガイドの最中なら、ガイドが終わってから出す
+function shareTip() {
+  if (!room || madeRoom !== room) return;
+  madeRoom = 0;
+  const f = () => {
+    if (!room || gNow) return;
+    gNow = { name: "share", tip: true, steps: [{ sel: "#share", text: "卓ができました。メンバーにURLを送りましょう。「URLをコピー」を押して LINE などに貼り付けて送ると、開くだけで同じ卓に入れます。" }], i: 0 };
+    setTimeout(gShow, 100);
+  };
+  if (gNow) gAfter = f;
+  else setTimeout(() => (gNow ? (gAfter = f) : f()), 200); // その画面のガイドが始まるのを待ってから
+}
 // 「ガイドモードをOFF」を押したあと：いつでもオンにできることを知らせる（1つだけの吹き出し）
 function gOffTip() {
   gNow = {
     name: "off",
     tip: true,
-    steps: [{ sel: room ? "#guidebtn" : "#guidebtnH", text: "ガイドモードをオフにしました。この「ガイドモード」のボタンで、いつでもガイドモードをオンにできます。" }],
+    steps: [
+      room
+        ? { sel: "#guidebtn", menu: true, text: "ガイドモードをオフにしました。「☰ メニュー」の中の「ガイドモード」のボタンで、いつでもガイドモードをオンにできます。" }
+        : { sel: "#guidebtnH", text: "ガイドモードをオフにしました。この「ガイドモード」のボタンで、いつでもガイドモードをオンにできます。" },
+    ],
     i: 0,
   };
   setTimeout(gShow, 100);
@@ -424,6 +447,12 @@ function gEnd() {
   document.documentElement.classList.remove("guiding");
   const n = gNow && gNow.name;
   gNow = null;
+  rbMenu(false, true); // ガイドで開いたメニューは閉じる
+  if (gAfter) {
+    const f = gAfter;
+    gAfter = null;
+    return setTimeout(f, 100);
+  }
   // スコア記録のガイドのあと、キーパッドが開いていればそのまま続ける
   if (n !== "pad" && padEl && padScore()) guideCheck("pad");
 }

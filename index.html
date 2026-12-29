@@ -15,11 +15,11 @@
 <meta name="apple-mobile-web-app-title" content="雀帳">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261230y">
+<link rel="stylesheet" href="style.css?v=20261230z">
 </head>
 <body>
-<header><div class="in"><h1>雀帳</h1><span class="hacts"><button class="btn sm" id="a2hsTop" hidden>📲 ホームに追加</button><button class="btn sm gtog" id="guidebtnH" aria-pressed="false">ガイドモード OFF</button><button class="btn sm ghow" id="helpH">操作方法</button><button class="btn sm" id="fbH">💬 ご意見</button><button class="btn sm" id="reset2">リセット</button></span></div></header>
-<div class="roombar" id="roombar" hidden><div class="in"><span>卓 <b id="roomno"></b></span><span class="sync" id="sync"></span><p class="rotip" id="rotip" hidden>🔒 最終更新から24時間たったため、閲覧のみです（編集できません）。続きを遊ぶときは、メイン画面から新しい卓を作ってください</p><span class="rb-acts"><button class="btn sm gtog" id="guidebtn" aria-pressed="false">ガイドモード OFF</button><button class="btn sm ghow">操作方法</button><button class="btn sm" id="fbbtn">💬 ご意見</button><button class="btn sm" id="linkbtn">📌 実績に記録</button><button class="btn sm" id="histbtn">履歴</button><button class="btn sm" id="share">URLをコピー</button><button class="btn sm" id="leave">退出</button></span></div></div>
+<header><div class="in"><h1>雀帳</h1><span class="hacts"><button class="btn sm" id="a2hsTop" hidden>📲 ホームに追加</button><button class="btn sm gtog" id="guidebtnH" aria-pressed="false">ガイドモード OFF</button><button class="btn sm ghow" id="helpH">操作方法</button><button class="btn sm" id="fbH">💬 ご意見</button></span></div></header>
+<div class="roombar" id="roombar" hidden><div class="in"><span>卓 <b id="roomno"></b></span><span class="sync" id="sync"></span><p class="rotip" id="rotip" hidden>🔒 最終更新から24時間たったため、閲覧のみです（編集できません）。続きを遊ぶときは、メイン画面から新しい卓を作ってください</p><span class="rb-acts"><button class="btn sm" id="share">URLをコピー</button><button class="btn sm" id="leave">退出</button><button class="btn sm" id="menubtn" aria-expanded="false" aria-controls="rbmenu">☰ メニュー</button></span><div class="rbmenu" id="rbmenu" hidden><button class="btn sm gtog" id="guidebtn" aria-pressed="false">ガイドモード OFF</button><button class="btn sm ghow">操作方法</button><button class="btn sm" id="fbbtn">💬 ご意見</button><button class="btn sm" id="linkbtn">📌 実績に記録</button><button class="btn sm" id="histbtn">履歴</button></div></div></div>
 <nav class="tabs" id="tabs" hidden><div class="in"><button class="tab" data-mode="games">スコア記録</button><button class="tab" data-mode="seisan">精算</button></div></nav>
 <div class="modal" id="hist" hidden><div class="mbox">
   <h2 data-help="hist">変更履歴<button class="btn sm" id="histclose">閉じる</button></h2>
@@ -153,18 +153,18 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <!-- アプリの処理（読み込み順が大事。更新したら ?v= の値を変えて、スマホに残った古いファイルを使わせない） -->
-<script src="js/core.js?v=20261230y"></script>
-<script src="js/ui.js?v=20261230y"></script>
-<script src="js/seisan.js?v=20261230y"></script>
-<script src="js/scores.js?v=20261230y"></script>
-<script src="js/sync.js?v=20261230y"></script>
-<script src="js/history.js?v=20261230y"></script>
-<script src="js/records.js?v=20261230y"></script>
-<script src="js/pay.js?v=20261230y"></script>
-<script src="js/calcpad.js?v=20261230y"></script>
-<script src="js/tools.js?v=20261230y"></script>
-<script src="js/main.js?v=20261230y"></script>
-<script src="js/guide.js?v=20261230y"></script>
-<script src="js/feedback.js?v=20261230y"></script>
+<script src="js/core.js?v=20261230z"></script>
+<script src="js/ui.js?v=20261230z"></script>
+<script src="js/seisan.js?v=20261230z"></script>
+<script src="js/scores.js?v=20261230z"></script>
+<script src="js/sync.js?v=20261230z"></script>
+<script src="js/history.js?v=20261230z"></script>
+<script src="js/records.js?v=20261230z"></script>
+<script src="js/pay.js?v=20261230z"></script>
+<script src="js/calcpad.js?v=20261230z"></script>
+<script src="js/tools.js?v=20261230z"></script>
+<script src="js/main.js?v=20261230z"></script>
+<script src="js/guide.js?v=20261230z"></script>
+<script src="js/feedback.js?v=20261230z"></script>
 </body>
 </html>

@@ -53,7 +53,7 @@ function rLogin(msg) {
 function rRegister(msg, val) {
   recShow(`${recHead("IDを作る")}
   <p class="hint" style="margin:0">好きなIDを決めてください。半角の英小文字・数字・「-」「_」で3〜20文字です（大文字は小文字として扱います）。</p>
-  <p class="note" style="margin:6px 0 0">IDを知っている人は誰でもその実績を見られます。名前そのままより、少しひねったIDがおすすめです。</p>
+  <p class="note" style="margin:6px 0 0">IDにパスワードはありません。IDを知っている人は誰でも、その実績を見たり、そのIDで卓を記録したりできます。名前そのままより、少しひねったIDがおすすめです。ほかの人には教えないでください。</p>
   <div class="fld"><label>作るID<input id="recnew" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(val || "")}"></label></div>
   <p class="note warn" id="recerr">${esc(msg || "")}</p>
   <div class="tbtns"><button class="btn" data-r="back">戻る</button><button class="btn pri" data-r="create">このIDで作る</button></div>`);

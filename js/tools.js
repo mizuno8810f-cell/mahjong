@@ -53,7 +53,7 @@ let tmCtx = "setup",
 function rRuleCard() {
   $("#rulesum").innerHTML = S.rules
     ? `<span>${esc(ruleTxt(S.rules))}</span><button class="btn sm" data-tm="rview">ルールを見る</button>`
-    : '<span class="hint" style="margin:0">未設定です（スコア計算ツールを使うには設定が必要です）</span><button class="btn sm pri" data-tm="rset">設定する</button>';
+    : '<span class="hint" style="margin:0">未設定です（スコア計算ツールを使うには設定が必要です。スコアを入れるだけなら設定は不要です）</span><button class="btn sm pri" data-tm="rset">設定する</button>';
   applyRO();
 }
 const tmShow = (h) => {

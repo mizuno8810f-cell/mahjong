@@ -20,7 +20,7 @@ function applyRO() {
   $("#rotip").hidden = !ro;
   document
     .querySelectorAll(
-      "#m-games input,#m-games button,#m-seisan input,#m-seisan select,#m-seisan button,#reset2",
+      "#m-games input,#m-games button,#m-seisan input,#m-seisan select,#m-seisan button",
     )
     .forEach((el) => {
       if (el.id === "copy" || el.dataset.tm === "rview") return;
@@ -897,6 +897,7 @@ setInterval(() => {
   if (room && offl) goOnline();
   if (room && navigator.onLine && !ro && !sending && Object.keys(pend).length) flush();
 }, 5000);
+let madeRoom = 0;
 $("#create").addEventListener("click", async () => {
   if (!sb) return homeMsg("通信ライブラリを読み込めませんでした");
   homeMsg("作成中…");
@@ -906,6 +907,7 @@ $("#create").addEventListener("click", async () => {
     const r = await sb.from("mj_rooms").insert({ id }).select("id").single();
     if (!r.error) {
       direct = true;
+      madeRoom = r.data.id; // 入ったら「メンバーにURLを送りましょう」を1回だけ出す（guide.js の shareTip）
       // 新しく作った卓は、前に見ていたタブに関係なく「スコア記録」で開く
       S.mode = "games";
       try {

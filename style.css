@@ -1651,3 +1651,40 @@ html.guiding body {
   border: 1px solid #ddd;
   resize: vertical;
 }
+/* 卓の上のバーの「☰ メニュー」 */
+.roombar .in {
+  position: relative;
+}
+.rbmenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 46;
+  background: var(--card);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px #0003;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 200px;
+}
+.rbmenu[hidden] {
+  display: none;
+}
+.roombar .rbmenu .btn {
+  color: var(--ink, #333);
+  border-color: #ddd;
+  text-align: left;
+  justify-content: flex-start;
+}
+.roombar .rbmenu .btn.gtog.on {
+  background: var(--acc);
+  color: #fff;
+  border-color: var(--acc);
+}
+.roombar #menubtn.on {
+  background: #fff;
+  color: var(--acc);
+  border-color: #fff;
+}

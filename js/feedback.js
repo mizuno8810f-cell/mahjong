@@ -41,7 +41,11 @@ function closeFb() {
   gNow = {
     name: "fb",
     tip: true,
-    steps: [{ sel: room ? "#fbbtn" : "#fbH", text: "この「💬 ご意見」のボタンから、いつでもご意見を送れます。" }],
+    steps: [
+      room
+        ? { sel: "#fbbtn", menu: true, text: "「☰ メニュー」の中の「💬 ご意見」のボタンから、いつでもご意見を送れます。" }
+        : { sel: "#fbH", text: "この「💬 ご意見」のボタンから、いつでもご意見を送れます。" },
+    ],
     i: 0,
   };
   setTimeout(gShow, 100);
