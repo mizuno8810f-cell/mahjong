@@ -161,7 +161,7 @@ function gShow() {
   if (!g) {
     g = document.createElement("div");
     g.id = "guide";
-    g.innerHTML = `<div class="gspot"></div><div class="gbub" role="dialog" aria-live="polite"><div class="gtx"></div><div class="gacts"><button class="btn sm" data-gd="stop">ガイドをやめる</button><button class="btn sm pri" data-gd="next"></button></div></div>`;
+    g.innerHTML = `<div class="gspot"></div><div class="gbub" role="dialog" aria-live="polite"><div class="gtx"></div><div class="gacts"><button class="btn sm" data-gd="stop">ガイドモードをOFFにする</button><button class="btn sm" data-gd="skip">スキップ</button><button class="btn sm pri" data-gd="next"></button></div></div>`;
     document.body.appendChild(g);
     // 押してもキーパッドの欄からフォーカスを外さない（キーパッドが閉じないように）
     g.addEventListener("pointerdown", (e) => e.preventDefault());
@@ -181,11 +181,16 @@ function gShow() {
         gEnd();
         return gOffTip();
       }
+      if (b.dataset.gd === "skip") {
+        // この画面のガイドだけ飛ばす（ガイドモードはONのまま。次の画面のガイドは出る）
+        gNow.i = gNow.steps.length - 1;
+      }
       gNext();
     });
   }
   const last = gNow.i === gNow.steps.length - 1;
   g.querySelector("[data-gd=stop]").hidden = !!gNow.tip;
+  g.querySelector("[data-gd=skip]").hidden = !!gNow.tip || last;
   const tx = g.querySelector(".gtx");
   if (t.html) tx.innerHTML = t.html;
   else tx.innerHTML = `<p>${esc(t.text)}</p>`;
@@ -235,7 +240,7 @@ function gPlace() {
   bub.classList.toggle("up", !below);
   bub.style.setProperty("--ax", Math.min(bw - 20, Math.max(20, r.left + r.width / 2 - left)) + "px");
 }
-// 「ガイドをやめる」を押したあと：いつでもオンにできることを知らせる（1つだけの吹き出し）
+// 「ガイドモードをOFFにする」を押したあと：いつでもオンにできることを知らせる（1つだけの吹き出し）
 function gOffTip() {
   gNow = {
     name: "off",
