@@ -741,7 +741,7 @@ async function checkResume() {
       localStorage.removeItem("mj-last"); // なくなった卓・閲覧のみになった卓は出さない
       return;
     }
-    if (room || last.no === linkNo) return; // リンクで送られた卓と同じなら、そちらだけ出す
+    if (room || last.no === linkNo) return; // 開いたリンクの卓と同じなら、そちらだけ出す
     $("#resumeNo").textContent = pad(last.no);
     el.hidden = false;
   } catch (e) {}
@@ -756,7 +756,7 @@ function openNo(no) {
 $("#resumeBtn").addEventListener("click", () => {
   openNo(+$("#resumeNo").textContent);
 });
-// リンク（卓番号付きのURL）から開いたときは、すぐ卓に入らず、まずメイン画面に「リンクで送られた卓」を出す。
+// リンク（卓番号付きのURL）から開いたときは、すぐ卓に入らず、まずメイン画面に「開いたリンクの卓」を出す。
 // アプリの中の操作（新しい卓を作る・部屋IDで参加・続きから開く・この卓に入る）と、このタブで入っていた卓の読み込み直しは、そのまま開く
 let direct = false,
   linkNo = 0;
