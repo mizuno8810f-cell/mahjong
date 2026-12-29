@@ -92,6 +92,23 @@ function rUnit() {
   const rs = $("#rndsum");
   if (rs) rs.textContent = `端数（${S.ptUnit || 1}pt・${S.unit || 1}円）`;
 }
+// 内訳表（円だけ）：名前・場代・調整用・個別・立替・円の差引
+// 調整用(円)＝「誰が誰に払うか」で入れた金額 − 場代などの±円（入れていなければ空）。この端末の入力から出すので、ほかの人の画面には出ない
+let bdData = null;
+function rBd() {
+  if (!bdData) return;
+  const { ps, fb, xb, paid, xp, yenR } = bdData;
+  const f = (v) =>
+    Math.abs(v) < 0.5 ? "" : (v > 0 ? "+" : "−") + Math.round(Math.abs(v)).toLocaleString("ja-JP");
+  const pv = typeof payState !== "undefined" && payState && payState.vals ? payState.vals : null,
+    usePay = pv && ps.some((p) => pv[p.id] && has(pv[p.id].v));
+  $("#tbody").innerHTML = ps
+    .map(
+      (p, i) =>
+        `<tr><td>${esc(nm(p, i))}</td><td>${f(-fb[i])}</td><td>${usePay ? f(payVal(pv[p.id]) - yenR[i]) : ""}</td><td>${f(-xb[i])}</td><td>${f(paid[i] + xp[i])}</td><td class="t">${f(yenR[i]) || "0"}</td></tr>`,
+    )
+    .join("");
+}
 // ===== 精算の計算 =====
 // 麻雀の結果は pt（スコア × レート）、場代・個別費用は円。pt と円は混ぜずに、別々に「誰が誰に」を出す
 const rateOf = (st) => (st.rateMode === "3" ? 30 : st.rateMode === "5" ? 50 : num(st.custom));
@@ -259,14 +276,8 @@ function calc() {
       : `<table class="restab"><thead><tr><th></th><th>名前</th><th>麻雀</th>${showYen ? "<th>場代など</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` +
         (miss.length ? '<p class="note">全員の最終スコアを入力すると順位が出ます（0の人も0と入力）</p>' : "");
   $("#rwarn").innerHTML = warns.map((w) => `<p class="note warn">⚠ ${w}</p>`).join("");
-  const f = (v) =>
-    Math.abs(v) < 0.5 ? "" : (v > 0 ? "+" : "−") + Math.round(Math.abs(v)).toLocaleString("ja-JP");
-  $("#tbody").innerHTML = ps
-    .map(
-      (p, i) =>
-        `<tr><td>${esc(nm(p, i))}</td><td class="t">${has(p.score) ? (miss.length ? f(mj[i]) : f(R.ptR[i]) || "0") : "未入力"}</td><td>${f(-fb[i])}</td><td>${f(-xb[i])}</td><td>${f(paid[i] + xp[i])}</td><td class="t">${f(R.yenR[i]) || "0"}</td></tr>`,
-    )
-    .join("");
+  bdData = { ps, fb, xb, paid, xp, yenR: R.yenR };
+  rBd();
   calc.text = [
     "【雀帳 精算】レート スコア1あたり " + r + "pt",
     ...order.map(

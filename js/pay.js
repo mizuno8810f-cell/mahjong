@@ -96,6 +96,7 @@ function paySum() {
   const s = S.players.reduce((a, p) => a + payVal((payState.vals || {})[p.id]), 0),
     ok = Math.abs(s) < 0.5;
   const el = $("#paysum");
+  rBd(); // 内訳の調整用(円)も入力に合わせて変える
   if (el) el.innerHTML = `<span>合計</span><b class="${ok ? "ok" : "warn"}">${fyen(s)}${ok ? " ✓" : "（0になるように入れてください）"}</b>`;
   return ok;
 }
