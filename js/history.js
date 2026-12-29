@@ -11,13 +11,14 @@ let histRows = [];
 async function openHist() {
   $("#hist").hidden = false;
   $("#histlist").innerHTML = '<p class="hint">読み込み中…</p>';
-  const h = await sb
-    .from("mj_history")
-    .select("key,old_value,new_value,changed_at")
-    .eq("room_id", room)
-    .order("changed_at", { ascending: false })
-    .order("id", { ascending: false })
-    .range(0, 4999);
+  const h = await allRows(() =>
+    sb
+      .from("mj_history")
+      .select("key,old_value,new_value,changed_at")
+      .eq("room_id", room)
+      .order("changed_at", { ascending: false })
+      .order("id", { ascending: false }),
+  );
   if (h.error) {
     $("#histlist").innerHTML = `<p class="note warn">履歴を読み込めませんでした：${esc(h.error.message)}</p>`;
     return;

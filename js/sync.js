@@ -39,9 +39,12 @@ function checkRO() {
   if (!room || ro || !lastUpd) return;
   if (Date.now() - lastUpd > RO_MS) {
     ro = true;
+    const n = Object.keys(pend).length;
     pend = {};
     keepPend();
     applyRO();
+    // 送れていなかった変更を捨てたことを知らせる（入室時・通信が戻ったときと同じ）
+    if (n) setSync(`⚠ 閲覧のみの卓のため、送れていなかった変更 ${n} 件は反映しませんでした`);
     rPay(); // 閲覧のみになったら「誰が誰に払うか」の入力画面を出さない
   }
 }
@@ -543,9 +546,22 @@ document.addEventListener("focusout", (e) => {
       }
     }, 0);
 });
+// 全部の行を読む：Supabase は1回に1000行までしか返さないので、1000行ずつ、足りなくなるまで続けて読む。
+// mk は、読むたびに新しい問い合わせを作る関数（並び順を決めておくこと。同じ順で続きを読むため）。
+// 返り値は { data, error }（1回目の問い合わせと同じ形）
+async function allRows(mk) {
+  const N = 1000,
+    out = [];
+  for (;;) {
+    const r = await mk().range(out.length, out.length + N - 1);
+    if (r.error) return { data: null, error: r.error };
+    out.push(...r.data);
+    if (r.data.length < N) return { data: out, error: null };
+  }
+}
 // 入室・退出
 async function loadCells(no) {
-  const c = await sb.from("mj_cells").select("key,value,updated_at").eq("room_id", no).range(0, 9999);
+  const c = await allRows(() => sb.from("mj_cells").select("key,value,updated_at").eq("room_id", no).order("key"));
   if (c.error) throw c.error;
   return c.data;
 }

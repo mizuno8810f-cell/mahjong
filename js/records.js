@@ -153,7 +153,7 @@ async function rRecords() {
   if (ids.length) {
     const [Rm, C] = await Promise.all([
       sb.from("mj_rooms").select("id,created_at").in("id", ids),
-      sb.from("mj_cells").select("room_id,key,value").in("room_id", ids).range(0, 49999),
+      allRows(() => sb.from("mj_cells").select("room_id,key,value").in("room_id", ids).order("room_id").order("key")),
     ]);
     if (Rm.error) return fail(Rm.error);
     if (C.error) return fail(C.error);
