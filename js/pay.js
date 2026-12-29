@@ -4,8 +4,10 @@
 //
 // ・人ごとに「場代など」（場代などの±円。精算の入力に合わせて自動で変わる）と「調整用」（±と金額（円）を入れる）を横に並べ、
 //   その合計で誰が誰に何円払うかを出す
-// ・調整用の金額と「精算する」を押したかどうかは、ほかの入力と同じく卓ごとに DB に保存し、みんなの画面にリアルタイムで反映する
-//   （プレイヤーごとの adj・adjSign、卓の payDone）。結果（誰が誰に何円）は、その値からそれぞれの画面で計算する
+// ・調整用の金額と「精算する」の結果は、ほかの入力と同じく卓ごとに DB に保存し、みんなの画面にリアルタイムで反映する
+//   （プレイヤーごとの adj・adjSign、卓の payRes）。
+// ・調整用の金額（内訳）は、卓が閲覧のみになったあと DB から消す（GitHub Actions が3日おきに mj_purge_pay を呼ぶ）。
+//   閲覧のみの卓では、結果（誰が±何円か・誰が誰に何円）だけを出す
 // ・入力画面を開いているかどうかだけは、この端末の中（localStorage `mj-pay-<部屋ID>`）に置く
 
 const PAY_KEY = () => "mj-pay-" + room;
@@ -44,9 +46,14 @@ const payAdj = (p) => payVal({ sign: p.adjSign || 1, v: p.adj });
 function rPay() {
   const wrap = $("#paywrap");
   if (!wrap) return;
-  if (!room || ro) {
-    // 閲覧のみの卓：ボタンも入力も出さない
-    wrap.hidden = true;
+  if (!room) return (wrap.hidden = true);
+  if (ro) {
+    // 閲覧のみの卓：調整用の内訳は出さず、「精算する」で出した結果だけを出す（あとから払う人が見られるように）
+    wrap.hidden = !S.payRes;
+    $("#payopen").hidden = true;
+    $("#pay").hidden = false;
+    paySig = "";
+    $("#pay").innerHTML = S.payRes ? payResHtml(true) : "";
     return;
   }
   wrap.hidden = false;
@@ -65,7 +72,7 @@ function rPay() {
   const act = document.activeElement,
     focusId = act && act.dataset && act.dataset.pay === "v" ? act.dataset.id : null; // 作り直したあと、入力中の欄にカーソルを戻す
   $("#pay").innerHTML = `  <p class="note warn paywarn">⚠ 賭け麻雀（お金を賭けること）は法律で禁止されています。絶対にやめましょう。<br>この計算は、場代などの立替を精算するためのものです。</p>
-  <p class="hint" style="margin:6px 0 0">場代などは精算の入力から自動で入ります。ほかに受け取る額は＋、払う額は−で「調整用」に入れてください（円）。</p>
+  <p class="hint" style="margin:6px 0 0">場代などは精算の入力から自動で入ります。ほかに受け取る額は＋、払う額は−で「調整用」に入れてください（円）。<br>調整用の金額（内訳）は、卓が閲覧のみになったあと自動で削除されます。誰が±何円か・誰が誰に何円払うかの結果は残ります。</p>
   <div class="payrow payhd"><span></span><span>場代など(円)</span><span>調整用(円)</span></div>
   ${S.players
     .map(
@@ -104,8 +111,19 @@ function payFeeUpd() {
     const el = document.getElementById("pf-" + p.id);
     if (el) el.textContent = fee[i] ? (fee[i] > 0 ? "+" : "−") + Math.abs(fee[i]).toLocaleString("ja-JP") : "0";
   });
+  payKeep();
   paySum();
   rPayResult();
+}
+// 場代などが変わって、出ている結果と合わなくなったら、計算し直す（合計が0でなければ結果を消す）。
+// 入力画面を開いていなくても、精算の入力が変わるたびに呼ぶ（seisan.js の calc）
+function payKeep() {
+  if (!room || ro || !S.payRes) return;
+  const n = payMake();
+  if (JSON.stringify(n) !== JSON.stringify(S.payRes)) {
+    S.payRes = n;
+    save();
+  }
 }
 // 1人ずつの合計（場代＋調整用）
 const payTotals = () => {
@@ -119,21 +137,43 @@ function paySum() {
   if (el) el.innerHTML = `<span>合計</span><b class="${ok ? "ok" : "warn"}">${fyen(s)}${ok ? " ✓" : "（0になるように入れてください）"}</b>`;
   return ok;
 }
-function rPayResult() {
-  const el = $("#payres");
-  if (!el) return;
-  if (!S.payDone || !paySum()) return (el.innerHTML = "");
+// 今の入力から結果を作る（合計が0でなければ null）
+function payMake() {
+  if (!paySum()) return null;
   const ps = S.players,
-    r = transfersOf(roundNet(payTotals(), 1)).map(([f, t, m]) => [nm(ps[f], f), nm(ps[t], t), m]);
-  el.innerHTML = r.length
-    ? `<div class="ylist" style="margin-top:8px">${r
-        .map(([f, t, m]) => `<div class="yrow"><span class="who">${esc(f)}</span><span class="ar">→</span><span class="who">${esc(t)}</span><b>${m.toLocaleString("ja-JP")}円</b></div>`)
+    rn = roundNet(payTotals(), 1);
+  return { tot: ps.map((p, i) => [p.id, rn[i]]), tr: transfersOf(rn).map(([f, t, m]) => [ps[f].id, ps[t].id, m]) };
+}
+// 結果の表示。ro：閲覧のみの卓（誰が±何円か も出す）
+function payResHtml(ro) {
+  const r = S.payRes;
+  if (!r) return "";
+  const nmOf = (id) => {
+    const i = S.players.findIndex((p) => p.id === id);
+    return i < 0 ? "（抜けた人）" : nm(S.players[i], i);
+  };
+  const yen = (v) => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toLocaleString("ja-JP") + "円";
+  const tot = ro
+    ? `<div class="ylist" style="margin-top:6px">${r.tot.map(([id, v]) => `<div class="yrow ytot"><span class="who">${esc(nmOf(id))}</span><b>${yen(v)}</b></div>`).join("")}</div>`
+    : "";
+  const tr = r.tr.length
+    ? `<div class="ylist" style="margin-top:8px">${r.tr
+        .map(([f, t, m]) => `<div class="yrow"><span class="who">${esc(nmOf(f))}</span><span class="ar">→</span><span class="who">${esc(nmOf(t))}</span><b>${m.toLocaleString("ja-JP")}円</b></div>`)
         .join("")}</div>`
     : '<div class="empty" style="margin-top:8px">払う人はいません</div>';
+  return ro
+    ? `<p class="hint" style="margin:0">この卓は閲覧のみのため、精算の結果だけを表示しています（調整用の内訳は、閲覧のみになったあと自動で削除されます）。</p>
+  <div class="rsh" style="margin-top:10px">1人ずつの精算（場代など＋調整用）</div>${tot}
+  <div class="rsh" style="margin-top:10px">誰が誰に払うか</div>${tr}`
+    : tr;
+}
+function rPayResult() {
+  const el = $("#payres");
+  if (el) el.innerHTML = payResHtml(false);
 }
 // 調整用を変えたら、出ている結果は消す（もう一度「精算する」を押す）
 function payChanged() {
-  S.payDone = false;
+  S.payRes = null;
   save();
   payFeeUpd();
 }
@@ -164,7 +204,7 @@ $("#pay").addEventListener("click", (e) => {
     return payChanged();
   }
   if (a === "calc") {
-    S.payDone = paySum();
+    S.payRes = payMake();
     save();
     return rPayResult();
   }

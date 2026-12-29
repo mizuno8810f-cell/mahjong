@@ -69,7 +69,7 @@ const canon = (v) =>
       : x,
   );
 const eq = (a, b) => canon(a) === canon(b);
-const SCAL = ["rateMode", "custom", "fee", "weightOn", "exOn", "exPayer", "unit", "ptUnit", "rules", "payDone"],
+const SCAL = ["rateMode", "custom", "fee", "weightOn", "exOn", "exPayer", "unit", "ptUnit", "rules", "payRes"],
   PF = ["name", "sign", "score", "paid", "weight", "adj", "adjSign"],
   IF = ["label", "amount", "payer"];
 const homeMsg = (t) => {
@@ -126,7 +126,7 @@ const DEF = {
   weight: "1",
   adj: "",
   adjSign: 1,
-  payDone: false,
+  payRes: null,
   label: "",
   amount: "",
   payer: "fee",

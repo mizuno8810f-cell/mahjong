@@ -1621,3 +1621,7 @@ html.guiding body {
   overflow: hidden;
   overscroll-behavior: none;
 }
+/* 閲覧のみの卓の「誰が誰に払うか」：1人ずつの精算（名前と±円の2列） */
+.yrow.ytot {
+  grid-template-columns: minmax(0, 1fr) auto;
+}

@@ -134,3 +134,33 @@ create table if not exists public.mj_test_rooms (
 alter table public.mj_test_rooms enable row level security;
 drop policy if exists "anon all mj_test_rooms" on public.mj_test_rooms;
 create policy "anon all mj_test_rooms" on public.mj_test_rooms for all using (true) with check (true);
+
+-- ===== 誰が誰に払うか：調整用の内訳を消す =====
+-- 卓が閲覧のみになったあと（最後の更新から24時間。余裕を見て25時間）、調整用の金額（p:<ID>:adj・p:<ID>:adjSign）を
+-- 卓の入力（mj_cells）と変更履歴（mj_history）から消す。結果（payRes：誰が±何円か・誰が誰に何円）は残す。
+-- GitHub Actions（.github/workflows/supabase-keepalive.yml、3日おき）が呼ぶ。消した行の数を返す。
+-- 最後の更新から25時間たっていない卓（プレイ中の卓）には触れない。mj_cells の削除は変更履歴に記録されない（トリガーは insert・update だけ）
+create or replace function public.mj_purge_pay()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  ids bigint[];
+  n1 integer;
+  n2 integer;
+begin
+  select coalesce(array_agg(r.id), '{}') into ids
+  from mj_rooms r
+  where (exists (select 1 from mj_cells c where c.room_id = r.id and c.key ~ '^p:[^:]+:adj(Sign)?$')
+      or exists (select 1 from mj_history h where h.room_id = r.id and h.key ~ '^p:[^:]+:adj(Sign)?$'))
+    and greatest(r.created_at, coalesce((select max(c.updated_at) from mj_cells c where c.room_id = r.id), r.created_at))
+        < now() - interval '25 hours';
+  delete from mj_cells where room_id = any(ids) and key ~ '^p:[^:]+:adj(Sign)?$';
+  get diagnostics n1 = row_count;
+  delete from mj_history where room_id = any(ids) and key ~ '^p:[^:]+:adj(Sign)?$';
+  get diagnostics n2 = row_count;
+  return n1 + n2;
+end $$;
+grant execute on function public.mj_purge_pay() to anon;

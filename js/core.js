@@ -21,7 +21,7 @@ const fresh = () => ({
   games: [],
   mode: "seisan",
   rules: null,
-  payDone: false, // 誰が誰に払うか：「精算する」を押して結果を出している
+  payRes: null, // 誰が誰に払うか：「精算する」で出した結果 { tot: [[プレイヤーID, ±円]], tr: [[払う人ID, もらう人ID, 円]] }
 });
 let S = fresh();
 // 端末ごとに覚えておくのは表示中のタブだけ（入力内容は卓ごとに DB に保存）
