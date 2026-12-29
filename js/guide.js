@@ -170,7 +170,7 @@ const HELP = [
   ["[data-ptunit]", "pt の端数をそろえる単位です。"],
   ["[data-unit]", "円の端数をそろえる単位です。"],
   ["[data-help=result]", G("seisan", "#transfers")],
-  ["#payopen", G("seisan", "#payopen")],
+  ["#payopen, [data-help=pay]", G("seisan", "#payopen")],
   ["#copy", "結果をコピー：精算結果を文字でコピーします。LINE などに貼り付けて送れます。"],
   ["#reset", "リセット：精算の入力を消します。消す前に確認が出ます。"],
   // 誰が誰に払うか

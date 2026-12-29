@@ -79,7 +79,8 @@ header .btn {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     align-items: start;
   }
-  .res {
+  /* 精算結果と「誰が誰に払うか」を、右の列にまとめて追従させる */
+  .rescol {
     position: sticky;
     top: 16px;
   }
@@ -1255,9 +1256,6 @@ main[hidden] {
 }
 
 /* 誰が誰に払うかの計算 */
-#paywrap {
-  margin-top: 12px;
-}
 #payopen {
   width: 100%;
   background: var(--acc2);
