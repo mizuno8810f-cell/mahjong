@@ -14,6 +14,7 @@ function rMode() {
   $("#m-seisan").hidden = !r || S.mode !== "seisan";
   $("#m-games").hidden = !r || S.mode !== "games";
   if (r) $("#roomno").textContent = pad(room);
+  if (r && typeof guideCheck === "function") setTimeout(() => guideCheck(S.mode)); // 利用ガイド（その画面がまだなら）
 }
 function all() {
   rMode();

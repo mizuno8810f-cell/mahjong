@@ -116,6 +116,7 @@ function openPad(el) {
   document.body.classList.add("padopen");
   $("#cplbl").textContent = el.getAttribute("aria-label") || ""; // どの欄を打っているか
   rPad();
+  if (padScore()) guideCheck("pad"); // 利用ガイド（スコアのキーパッド）
   // 電卓で欄が隠れないように
   setTimeout(() => {
     // 欄が電卓のすぐ上に見えるようにスクロールする（電卓の実際の高さに合わせる）
@@ -221,7 +222,7 @@ $("#cpad").addEventListener("click", (e) => {
 // 電卓の外を押したら閉じる（その場で反映した値のまま）
 document.addEventListener("pointerdown", (e) => {
   if (!padEl) return;
-  if (e.target.closest("#cpad") || e.target === padEl) return;
+  if (e.target.closest("#cpad") || e.target.closest("#guide") || e.target === padEl) return;
   if (e.target.dataset && e.target.dataset.calc) return; // ほかの金額の欄に移るときは focusin で切り替え
   closePad();
 });

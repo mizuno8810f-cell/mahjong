@@ -162,6 +162,7 @@ $("#payopen").addEventListener("click", () => {
   payState.open = true;
   paySave();
   rPay();
+  guideCheck("pay"); // 利用ガイド（誰が誰に払うか）
 });
 $("#pay").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-pay]"); // ボタンだけ（入力欄を押したときに画面を作り直さない）

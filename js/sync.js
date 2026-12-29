@@ -636,6 +636,7 @@ async function enter(no) {
       1500,
     );
   if (Object.keys(pend).length) flush();
+  guideAsk(no); // 利用ガイドを表示するか聞く（guide.js）
 }
 // リアルタイム接続。切れたら2秒後につなぎ直し、取りこぼしを読み直す
 function openChan(no) {
