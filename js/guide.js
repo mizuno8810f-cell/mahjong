@@ -79,24 +79,26 @@ const guideSave = () => {
 };
 // 卓の上のバーの「ガイド」トグル：オンにすると、卓の中の各画面のガイドをもう一度出す
 function rGuideBtn() {
-  const b = $("#guidebtn");
-  if (!b) return;
-  b.classList.toggle("on", !!guide.on);
-  b.setAttribute("aria-pressed", guide.on ? "true" : "false");
-  b.textContent = guide.on ? "ガイドモード ON" : "ガイドモード OFF";
+  document.querySelectorAll(".gtog").forEach((b) => {
+    b.classList.toggle("on", !!guide.on);
+    b.setAttribute("aria-pressed", guide.on ? "true" : "false");
+    b.textContent = guide.on ? "ガイドモード ON" : "ガイドモード OFF";
+  });
 }
 document.addEventListener("DOMContentLoaded", rGuideBtn);
 if (document.readyState !== "loading") setTimeout(rGuideBtn);
 document.addEventListener("click", (e) => {
-  if (!e.target.closest("#guidebtn")) return;
+  if (!e.target.closest(".gtog")) return;
   if (guide.on) {
     guide.on = false;
     guideSave();
     if (gNow) gEnd();
     return;
   }
-  guide = { on: true, seen: { home: 1 } }; // 卓の中の画面は全部まだ見ていないことにする
+  // 全部の画面をまだ見ていないことにする（卓の中では、メイン画面のガイドは見たことにする）
+  guide = { on: true, seen: room ? { home: 1 } : {} };
   guideSave();
+  if (!room) return guideCheck("home");
   guideCheck(padEl && padScore() ? "pad" : $("#pay") && !$("#pay").hidden ? "pay" : S.mode);
 });
 
@@ -235,15 +237,10 @@ function gPlace() {
 }
 // 「ガイドをやめる」を押したあと：いつでもオンにできることを知らせる（1つだけの吹き出し）
 function gOffTip() {
-  const inRoom = room && !$("#guidebtn").closest("[hidden]");
   gNow = {
     name: "off",
     tip: true,
-    steps: [
-      inRoom
-        ? { sel: "#guidebtn", text: "ガイドモードをオフにしました。この「ガイドモード」のボタンで、いつでもガイドモードをオンにできます。" }
-        : { text: "ガイドモードをオフにしました。卓に入ったあと、上のバーの「ガイドモード」のボタンで、いつでもガイドモードをオンにできます。" },
-    ],
+    steps: [{ sel: room ? "#guidebtn" : "#guidebtnH", text: "ガイドモードをオフにしました。この「ガイドモード」のボタンで、いつでもガイドモードをオンにできます。" }],
     i: 0,
   };
   setTimeout(gShow, 100);

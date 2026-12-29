@@ -11,6 +11,7 @@ function rMode() {
   $("#tabs").hidden = !r;
   $("#roombar").hidden = !r;
   $("#reset2").hidden = !r;
+  $("#guidebtnH").hidden = r; // メイン画面のガイドモード（卓の中は上のバーにある）
   $("#m-seisan").hidden = !r || S.mode !== "seisan";
   $("#m-games").hidden = !r || S.mode !== "games";
   if (r) $("#roomno").textContent = pad(room);
