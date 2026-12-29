@@ -5,7 +5,8 @@
 // ・ガイドの状態はこの端末だけ（localStorage `mj-guide`：{ on, seen: { 画面: 1 } }）。各画面は1回ずつ出す
 // ・聞くのはこのタブで1回だけ（sessionStorage `mj-guide-asked`）
 
-// 吹き出し1つ＝{ sel：説明する場所（なければ画面の真ん中に出す）, text：文, html：画像つきの説明, up：明るくする範囲を広げる親 }
+// 吹き出し1つ＝{ sel：説明する場所（なければ画面の真ん中に出す）, text：文, html：画像つきの説明, up：明るくする範囲を広げる親,
+//   opt：場所が出ていないときも飛ばさず、画面の真ん中に出す }
 const INTRO = `<h3>雀帳でできること</h3>
 <p>📱 <b>スコアをみんなのスマホで入力・共有</b>：入力はリアルタイムでみんなの画面に反映されます。紙に書かなくていいし、紙を見に行かなくても自分のスマホでスコアを確認できます。</p>
 <img src="guide/score.png" alt="スコア記録の画面" width="328" height="277">
@@ -17,12 +18,11 @@ const GUIDES = {
   home: () => [
     { html: INTRO },
     { text: "ここがメイン画面です。卓（みんなでスコアを入れる場所）を作ったり、メンバーの卓に入ったり、今までの実績を見たりできます。" },
-    // 卓への入り方は、リンクで開いたかどうかに関わらず両方出す（リンクのカードがないときは画面の真ん中に）
-    linkNo
-      ? { sel: "#linkcard", text: "リンクで送られた卓に入りたいときは、ここの「この卓に入る」を押してください。" }
-      : { text: "メンバーからリンク（URL）が送られてきたときは、そのリンクを開いてください。メイン画面のいちばん上に「リンクで送られた卓」が出るので、「この卓に入る」を押すと卓に入れます。" },
+    // 卓への入り方：開き方で文を変えない（前にもらったリンクから開いて、新しく卓を作る人もいるので）。
+    // 卓番号のカードが出ていればそこを明るくし、出ていなければ画面の真ん中に同じ文を出す
+    { sel: "#linkcard", opt: true, text: "メンバーから送られたリンク（URL）を開くと、メイン画面のいちばん上に、その卓の番号が出ます。その卓に入るときは「この卓に入る」を押してください。" },
     { sel: "#joinno", up: ".card", text: "部屋ID（6桁）を教えてもらったときは、ここに入れて「参加」を押してください。" },
-    { sel: "#create", up: ".card", text: "自分で新しい卓を作る人（代表者）は、ここを押してください。卓ができたら「URLをコピー」でメンバーに送ります。" },
+    { sel: "#create", up: ".card", text: "自分で新しい卓を作る人（代表者）は、ここを押してください。前にもらったリンクから開いていても、新しく作るときはここです。卓ができたら「URLをコピー」でメンバーに送ります。" },
   ],
   games: [
     { sel: "#tabs", text: "「スコア記録」と「精算」の画面を、ここで切り替えます。" },
@@ -93,7 +93,7 @@ function guideCheck(name) {
   if (name === "home" ? room : !room || ro) return;
   const g = GUIDES[name],
     steps = (typeof g === "function" ? g() : g || []).filter((t) => {
-      if (!t.sel) return true;
+      if (!t.sel || t.opt) return true;
       const el = document.querySelector(t.sel);
       return el && el.offsetParent !== null;
     });
@@ -102,15 +102,16 @@ function guideCheck(name) {
   setTimeout(gShow, name === "pad" ? 350 : 100); // キーパッドは開いてスクロールが終わってから
 }
 function gTarget() {
-  const t = gNow.steps[gNow.i],
-    el = t.sel && document.querySelector(t.sel);
+  const t = gNow.steps[gNow.i];
+  let el = t.sel && document.querySelector(t.sel);
+  if (el && t.opt && el.offsetParent === null) el = null; // 出ていなければ真ん中に
   return el && t.up ? el.closest(t.up) || el : el;
 }
 function gShow() {
   if (!gNow) return;
   const t = gNow.steps[gNow.i],
     el = gTarget();
-  if (t.sel && (!el || el.offsetParent === null)) return gNext();
+  if (t.sel && !t.opt && (!el || el.offsetParent === null)) return gNext();
   if (el && gNow.name !== "pad") {
     const r = el.getBoundingClientRect();
     if (r.top < 70 || r.bottom > innerHeight - 160) el.scrollIntoView({ block: "center" });
