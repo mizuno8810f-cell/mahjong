@@ -1,4 +1,4 @@
-// ルール設定と便利ツール（点数→スコア／スコアの確認／点棒→点数）、スコアの長押し
+// ルール設定と便利ツール（点数→スコア／スコアの確認／点棒→点数）
 // このファイルは index.html から読み込む（読み込み順は index.html の <script> の順）。
 // どのファイルも同じ場所（グローバル）に関数・変数を置くので、ほかのファイルの関数をそのまま呼べる。
 
@@ -463,50 +463,6 @@ function updStick() {
   });
   $("#sktot").textContent = fmtN(STICKS.reduce((a, v) => a + v * num(st[v]), 0)) + "点";
 }
-// スコアの長押し（0.5秒）で、その欄のスコアの確認を開く
-let lpT = 0,
-  lpDone = false,
-  lpXY = null;
-document.addEventListener("pointerdown", (e) => {
-  const el = e.target;
-  if (!(el.dataset && el.dataset.k === "gv") || !room) return;
-  lpDone = false;
-  lpXY = [e.clientX, e.clientY];
-  clearTimeout(lpT);
-  lpT = setTimeout(() => {
-    lpDone = true;
-    el.blur();
-    tmCtx = "tool";
-    rd = null;
-    tv = tvInit();
-    Object.assign(tv, { mode: "rev", rgid: el.dataset.g, rpid: el.dataset.id });
-    loadRev();
-    rTool();
-  }, 500);
-});
-document.addEventListener("pointermove", (e) => {
-  if (lpXY && Math.hypot(e.clientX - lpXY[0], e.clientY - lpXY[1]) > 10) clearTimeout(lpT);
-});
-["pointerup", "pointercancel"].forEach((t) =>
-  document.addEventListener(t, () => {
-    clearTimeout(lpT);
-    lpXY = null;
-  }),
-);
-document.addEventListener(
-  "click",
-  (e) => {
-    if (lpDone && e.target.dataset && e.target.dataset.k === "gv") {
-      lpDone = false;
-      e.stopImmediatePropagation();
-      e.preventDefault();
-    }
-  },
-  true,
-);
-document.addEventListener("contextmenu", (e) => {
-  if (e.target.dataset && e.target.dataset.k === "gv") e.preventDefault();
-});
 // 操作
 $("#tm").addEventListener("click", (e) => {
   const b = e.target.closest("[data-tm]");

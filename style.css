@@ -1497,38 +1497,11 @@ body.padopen {
 #cplbl:empty {
   display: none;
 }
-/* キーパッドの見出しの行（どの欄か ＋ 「？」） */
-.cplrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.cplrow #cplbl {
-  flex: 1;
-}
-.cphelp {
-  margin-left: auto;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1.5px solid var(--line, #d9d9de);
-  background: #fff;
-  color: var(--mute);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  padding: 0;
-  flex: none;
-}
-/* 上の「？」（ヘッダー・卓のバー）は丸く */
-header .btn.ghelp,
-.roombar .btn.ghelp {
-  min-width: 0;
-  width: 32px;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-  padding: 0;
-  font-weight: 800;
+/* ボタンの長押しで説明を出すので、長押しの文字選択・メニューを出さない */
+button {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* 利用ガイドの吹き出し（guide.js）。対象のまわりだけ明るくし、ほかは暗くして押せないようにする */

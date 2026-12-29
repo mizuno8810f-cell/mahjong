@@ -15,11 +15,11 @@
 <meta name="apple-mobile-web-app-title" content="雀帳">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261230j">
+<link rel="stylesheet" href="style.css?v=20261230l">
 </head>
 <body>
-<header><div class="in"><h1>雀帳</h1><span class="hacts"><button class="btn sm" id="a2hsTop" hidden>📲 ホームに追加</button><button class="btn sm gtog" id="guidebtnH" aria-pressed="false">ガイドモード OFF</button><button class="btn sm ghelp" id="helpH" aria-label="この画面の使い方">？</button><button class="btn sm" id="reset2">リセット</button></span></div></header>
-<div class="roombar" id="roombar" hidden><div class="in"><span>卓 <b id="roomno"></b></span><span class="sync" id="sync"></span><p class="rotip" id="rotip" hidden>🔒 最終更新から24時間たったため、閲覧のみです</p><span class="rb-acts"><button class="btn sm gtog" id="guidebtn" aria-pressed="false">ガイドモード OFF</button><button class="btn sm ghelp" aria-label="この画面の使い方">？</button><button class="btn sm" id="linkbtn">📌 実績に記録</button><button class="btn sm" id="histbtn">履歴</button><button class="btn sm" id="share">URLをコピー</button><button class="btn sm" id="leave">退出</button></span></div></div>
+<header><div class="in"><h1>雀帳</h1><span class="hacts"><button class="btn sm" id="a2hsTop" hidden>📲 ホームに追加</button><button class="btn sm gtog" id="guidebtnH" aria-pressed="false">ガイドモード OFF</button><button class="btn sm ghow" id="helpH">操作方法</button><button class="btn sm" id="reset2">リセット</button></span></div></header>
+<div class="roombar" id="roombar" hidden><div class="in"><span>卓 <b id="roomno"></b></span><span class="sync" id="sync"></span><p class="rotip" id="rotip" hidden>🔒 最終更新から24時間たったため、閲覧のみです</p><span class="rb-acts"><button class="btn sm gtog" id="guidebtn" aria-pressed="false">ガイドモード OFF</button><button class="btn sm ghow">操作方法</button><button class="btn sm" id="linkbtn">📌 実績に記録</button><button class="btn sm" id="histbtn">履歴</button><button class="btn sm" id="share">URLをコピー</button><button class="btn sm" id="leave">退出</button></span></div></div>
 <nav class="tabs" id="tabs" hidden><div class="in"><button class="tab" data-mode="games">スコア記録</button><button class="tab" data-mode="seisan">精算</button></div></nav>
 <div class="modal" id="hist" hidden><div class="mbox">
   <h2>変更履歴<button class="btn sm" id="histclose">閉じる</button></h2>
@@ -27,7 +27,7 @@
   <div id="histlist"></div>
 </div></div>
 <div id="cpad" hidden>
-  <div class="cpd"><div id="cpprev"></div><div class="cplrow"><div id="cplbl"></div><button class="ghelp cphelp" id="cphelp" type="button" aria-label="キーパッドの使い方">？</button></div><div class="cpe"><span id="cpexpr">0</span><b id="cpres"></b></div><p id="cpmsg"></p>
+  <div class="cpd"><div id="cpprev"></div><div id="cplbl"></div><div class="cpe"><span id="cpexpr">0</span><b id="cpres"></b></div><p id="cpmsg"></p>
   <div class="cpk">
     <button data-cp="7">7</button><button data-cp="8">8</button><button data-cp="9">9</button><button data-cp="bs" class="fn" aria-label="1文字消す">⌫</button>
     <button data-cp="4">4</button><button data-cp="5">5</button><button data-cp="6">6</button><button data-cp="-" class="op">−</button>
@@ -90,7 +90,7 @@
     <div id="games"></div>
     <div id="gwarn"></div>
     <div class="gacts"><button class="btn sm add" data-act="gadd">＋ 半荘を追加</button><button class="btn sm add" id="tool2btn" data-tm="tool2">その他の便利機能（スコアの確認・点棒）</button></div>
-    <p class="note">精算タブの「スコア記録から取り込む」で、合計を精算の「最終スコア」に入れられます。左の番号を押すとその半荘を削除します。<br>💡 スコアを長押しすると、そのスコアが合っているかを確認できます（点数を逆算）。</p>
+    <p class="note">精算タブの「スコア記録から取り込む」で、合計を精算の「最終スコア」に入れられます。左の番号を押すとその半荘を削除します。</p>
   </section>
 </main>
 <main class="wrap" id="m-seisan" hidden>
@@ -147,17 +147,17 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <!-- アプリの処理（読み込み順が大事。更新したら ?v= の値を変えて、スマホに残った古いファイルを使わせない） -->
-<script src="js/core.js?v=20261230j"></script>
-<script src="js/ui.js?v=20261230j"></script>
-<script src="js/seisan.js?v=20261230j"></script>
-<script src="js/scores.js?v=20261230j"></script>
-<script src="js/sync.js?v=20261230j"></script>
-<script src="js/history.js?v=20261230j"></script>
-<script src="js/records.js?v=20261230j"></script>
-<script src="js/pay.js?v=20261230j"></script>
-<script src="js/calcpad.js?v=20261230j"></script>
-<script src="js/tools.js?v=20261230j"></script>
-<script src="js/main.js?v=20261230j"></script>
-<script src="js/guide.js?v=20261230j"></script>
+<script src="js/core.js?v=20261230l"></script>
+<script src="js/ui.js?v=20261230l"></script>
+<script src="js/seisan.js?v=20261230l"></script>
+<script src="js/scores.js?v=20261230l"></script>
+<script src="js/sync.js?v=20261230l"></script>
+<script src="js/history.js?v=20261230l"></script>
+<script src="js/records.js?v=20261230l"></script>
+<script src="js/pay.js?v=20261230l"></script>
+<script src="js/calcpad.js?v=20261230l"></script>
+<script src="js/tools.js?v=20261230l"></script>
+<script src="js/main.js?v=20261230l"></script>
+<script src="js/guide.js?v=20261230l"></script>
 </body>
 </html>

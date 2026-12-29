@@ -103,10 +103,128 @@ document.addEventListener("click", (e) => {
 });
 // いま開いている画面のガイドの名前
 const guideCur = () => (!room ? "home" : padEl && padScore() ? "pad" : $("#pay") && !$("#pay").hidden ? "pay" : S.mode);
-// 「？」ボタン：いま開いている画面のガイドだけ、もう一度出す（ガイドモードは変えない）
+// 「操作方法」ボタン：長押しの使い方を知らせてから、いま開いている画面のガイドを出す（ガイドモードは変えない）
+const HOW = "わからないボタンは、長押しすると、そのボタンの説明が出ます。\n続けて、この画面の使い方を説明します。";
 document.addEventListener("click", (e) => {
-  if (!e.target.closest(".ghelp")) return;
-  guideCheck(guideCur(), true);
+  if (!e.target.closest(".ghow")) return;
+  guideCheck(guideCur(), true, { text: HOW });
+});
+
+// ===== ボタンの長押し（0.5秒）で、そのボタンの説明を出す =====
+// 上から順に探して、最初に当てはまった説明を出す（説明のないボタンは何もしない）
+const HELP = [
+  // 上のバー
+  [".gtog", "ガイドモード：ON にすると、各画面を開いたときに使い方の説明が出ます。OFF にすると出ません。"],
+  [".ghow", "操作方法：わからないボタンの長押しのしかたと、いま開いている画面の使い方を説明します。"],
+  ["#a2hsTop, #a2hsbtn", "ホーム画面に追加：このアプリをホーム画面に置いて、アプリのようにワンタップで開けるようにします。"],
+  ["#reset2", "リセット：いま開いているタブ（スコア記録か精算）の入力を消します。消す前に確認が出ます。"],
+  ["#linkbtn", "実績に記録：この卓の結果を、自分のIDの「今までの実績」に記録します。自分がどのプレイヤーだったかを選びます。"],
+  ["#histbtn", "履歴：この卓の変更の記録です。前の時点の内容に戻すこともできます。"],
+  ["#share", "URLをコピー：この卓のURLをコピーします。メンバーに送ると、開くだけで同じ卓に入れます。"],
+  ["#leave", "退出：この卓を出て、メイン画面に戻ります。卓の内容は消えません。"],
+  ["#histclose", "閉じる：履歴を閉じます。"],
+  ["[data-mode=games]", "スコア記録：1半荘ごとのスコアを記録する画面に切り替えます。"],
+  ["[data-mode=seisan]", "精算：1日の結果と、場代などの精算をする画面に切り替えます。"],
+  // メイン画面
+  ["#linkgo", "この卓に入る：開いたリンクの卓に入ります。"],
+  ["#resumeBtn", "続きから開く：前に入っていた卓に戻ります。"],
+  ["#create", "新しい卓を作る：みんなでスコアを入れる卓を新しく作ります。作ったら「URLをコピー」でメンバーに送ります。"],
+  ["#join", "参加：入れた部屋ID（6桁）の卓に入ります。"],
+  ["#recbtn", "今までの実績を見る：専用のIDを作成すれば、記録した卓の結果（スコア・順位・精算）をまとめて見られます。"],
+  ["#applink", "このアプリのリンクをコピー：友達に送ると、このアプリを使ってもらえます。"],
+  // メンバー
+  ["#minus2, #minus", "人数を1人減らします（スコア記録と精算で共通）。"],
+  ["#plus2, #plus", "人数を1人増やします（スコア記録と精算で共通）。"],
+  // スコア記録
+  ["[data-act=gdel]", "半荘の番号：押すと、その半荘を削除します（削除の前に確認が出ます）。"],
+  ["[data-act=gsign]", "＋／−：スコアのプラス・マイナスを切り替えます。"],
+  ["[data-act=gadd]", "半荘を追加：半荘の行を1つ増やします。全員のスコアを入れ終わって合計が0になると、次の行は自動で増えます。"],
+  ["[data-act=gfill]", "最後の人で0に合わせる：まだ入れていない最後の1人のスコアを、合計が0になるように入れます。"],
+  ["[data-tm=rset]", "設定する：点数からスコアを自動で計算するためのルール（持ち点・返し・ウマなど）を設定します。"],
+  ["[data-tm=rview]", "ルールを見る：設定したルールを確認・変更します。"],
+  ["#tool2btn", "その他の便利機能：スコアから点数を逆算して確認したり、点棒の数から点数を数えたりできます。"],
+  // キーパッド
+  ["#cpad [data-cp=auto]", "合計を0に（自動）：ほかの人の入力に合わせて、合計が0になるスコアが自動で入ります。1つの半荘で使えるのは1人だけです。四捨五入・五捨六入のルールでは、1位の人が押してください。"],
+  ["#cpad [data-cp=out]", "未参加：その半荘に入っていない人は、ここを押すと「-」になります。"],
+  ["#cpad [data-cp=tool]", "点数⇔スコア：終わったときの点数からスコアを計算できます（スコア→点数で、自分の計算したスコアの検算も可能）。"],
+  ["#cpad [data-cp=ok]", "入れる：打ったスコアを表に入れます。みんなの画面にリアルタイムで反映されます。"],
+  ["#cpad [data-cp=cancel]", "キャンセル：打った内容を取り消して、キーパッドを閉じます。"],
+  ["#cpad [data-cp=bs]", "1文字消します。"],
+  ["#cpad [data-cp=c]", "C：打った内容を全部消します。"],
+  ["#cpad [data-cp=eq]", "＝：打った式（例 30000−25000）を計算します。"],
+  // 精算
+  ["#gimport", "スコア記録から取り込む：スコア記録の合計を、「最終スコア」にまとめて取り込みます。"],
+  ["[data-rate]", "レート：スコア1あたりの pt を選びます。「任意」で自分で決めることもできます。"],
+  ["[data-act=sign]", "＋／−：スコアのプラス・マイナスを切り替えます。"],
+  ["[data-act=fill]", "最後の人で0に合わせる：まだ入れていない最後の1人のスコアを、合計が0になるように入れます。"],
+  ["[data-act=full]", "全額：この人が場代を全額立て替えたことにします。"],
+  ["[data-act=addi]", "明細を追加：フード・ドリンクなどの個別費用を1行増やします。"],
+  ["[data-act=deli]", "この明細を消します。"],
+  ["[data-act=bulk]", "全部の明細の立て替えた人を、選んだ人にまとめて変えます。"],
+  ["[data-ptunit]", "pt の端数をそろえる単位です。"],
+  ["[data-unit]", "円の端数をそろえる単位です。"],
+  ["#payopen", "誰が誰に払うかを計算：誰が誰に何円払うかを計算する画面を開きます。"],
+  ["#copy", "結果をコピー：精算結果を文字でコピーします。LINE などに貼り付けて送れます。"],
+  ["#reset", "リセット：精算の入力を消します。消す前に確認が出ます。"],
+  // 誰が誰に払うか
+  ["[data-pay=sign]", "＋／−：調整用の額の、受け取る（＋）・払う（−）を切り替えます。"],
+  ["[data-pay=calc]", "精算する：誰が誰に何円払うかを出します。"],
+  ["[data-pay=reset]", "調整用をリセット：調整用に入れた額を消します。"],
+  ["[data-pay=close]", "閉じる：この画面を閉じます。"],
+];
+const helpText = (b) => (HELP.find(([sel]) => b.matches(sel)) || [])[1];
+let hpT = 0,
+  hpXY = null,
+  hpDone = false;
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    hpDone = false; // 前の長押しのあとの「押した」は、次に触れた時点で無効
+    const b = e.target.closest && e.target.closest("button");
+    if (!b || b.closest("#guide") || gNow || gAsking || !$("#dlg").hidden) return;
+    const t = helpText(b);
+    if (!t) return;
+    hpXY = [e.clientX, e.clientY];
+    clearTimeout(hpT);
+    hpT = setTimeout(() => {
+      hpDone = true;
+      gNow = { name: "help", tip: true, steps: [{ el: b, text: t }], i: 0 };
+      gShow();
+    }, 500);
+  },
+  true,
+);
+document.addEventListener(
+  "pointermove",
+  (e) => {
+    if (hpXY && Math.hypot(e.clientX - hpXY[0], e.clientY - hpXY[1]) > 10) clearTimeout(hpT);
+  },
+  true,
+);
+["pointerup", "pointercancel"].forEach((t) =>
+  document.addEventListener(
+    t,
+    () => {
+      clearTimeout(hpT);
+      hpXY = null;
+    },
+    true,
+  ),
+);
+// 長押しのあとの「押した」は無視する（ボタンの動作はしない）
+document.addEventListener(
+  "click",
+  (e) => {
+    if (!hpDone) return;
+    hpDone = false;
+    if (e.target.closest && e.target.closest("#guide")) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  },
+  true,
+);
+document.addEventListener("contextmenu", (e) => {
+  if (e.target.closest && e.target.closest("button")) e.preventDefault();
 });
 
 // メイン画面を出したとき（sync.js の doRoute から呼ぶ）。このタブで1回だけ聞く
@@ -136,8 +254,8 @@ function guideHome() {
 
 // 画面を開いたときに呼ぶ。ガイドがオンで、その画面がまだなら出す
 let gNow = null; // { name, steps, i }
-// force：「？」ボタンから。ガイドモードの ON／OFF や見たかどうかに関係なく、その画面のガイドを出す
-function guideCheck(name, force) {
+// force：「操作方法」ボタンから。pre：はじめに足す説明。ガイドモードの ON／OFF や見たかどうかに関係なく、その画面のガイドを出す
+function guideCheck(name, force, pre) {
   if (gNow || gAsking || !$("#dlg").hidden) return;
   if (!force && (!guide.on || guide.seen[name])) return;
   if (name === "home" ? room : !room || ro) return;
@@ -147,13 +265,14 @@ function guideCheck(name, force) {
       const el = document.querySelector(t.sel);
       return el && el.offsetParent !== null;
     });
+  if (pre) steps.unshift(pre);
   if (!steps.length) return;
   gNow = { name, steps, i: 0 };
   setTimeout(gShow, name === "pad" ? 350 : 100); // キーパッドは開いてスクロールが終わってから
 }
 function gTarget() {
   const t = gNow.steps[gNow.i];
-  let el = t.sel && document.querySelector(t.sel);
+  let el = t.el || (t.sel && document.querySelector(t.sel));
   if (el && t.opt && el.offsetParent === null) el = null; // 出ていなければ真ん中に
   return el && t.up ? el.closest(t.up) || el : el;
 }
@@ -162,7 +281,7 @@ function gShow() {
   const t = gNow.steps[gNow.i],
     el = gTarget();
   if (t.sel && !t.opt && (!el || el.offsetParent === null)) return gNext();
-  if (el && gNow.name !== "pad") {
+  if (el && gNow.name !== "pad" && !el.closest("#cpad")) {
     const r = el.getBoundingClientRect();
     if (r.top < 70 || r.bottom > innerHeight - 160) el.scrollIntoView({ block: "center" });
   }
@@ -202,7 +321,7 @@ function gShow() {
   g.querySelector("[data-gd=skip]").hidden = !!gNow.tip || last;
   const tx = g.querySelector(".gtx");
   if (t.html) tx.innerHTML = t.html;
-  else tx.innerHTML = `<p>${esc(t.text)}</p>`;
+  else tx.innerHTML = t.text.split("\n").map((x) => `<p>${esc(x)}</p>`).join("");
   tx.scrollTop = 0;
   g.querySelector("[data-gd=next]").textContent = last ? "OK" : `次へ（${gNow.i + 1}/${gNow.steps.length}）`;
   g.hidden = false;

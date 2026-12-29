@@ -112,7 +112,6 @@ function openPad(el) {
   k00.dataset.cp = padScore() ? "." : "00";
   k00.textContent = padScore() ? "." : "00";
   $("#cpx").hidden = !padScore();
-  $("#cphelp").hidden = !padScore(); // 「？」：キーパッドのガイド（スコアの欄だけ）
   $("#cpad").hidden = false;
   document.body.classList.add("padopen");
   $("#cplbl").textContent = el.getAttribute("aria-label") || ""; // どの欄を打っているか
