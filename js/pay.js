@@ -2,7 +2,8 @@
 // このファイルは index.html から読み込む（読み込み順は index.html の <script> の順）。
 // どのファイルも同じ場所（グローバル）に関数・変数を置くので、ほかのファイルの関数をそのまま呼べる。
 //
-// ・人ごとに「±と金額（円）」を入れて、誰が誰に何円払うかを出す。最初は場代などの±円を転記する
+// ・人ごとに「場代」（場代などの±円。精算の入力に合わせて自動で変わる）と「調整用」（±と金額（円）を入れる）を横に並べ、
+//   その合計で誰が誰に何円払うかを出す
 // ・入力した金額と結果は DB に保存しない（ほかの人と共有しない・変更履歴にも残らない）。
 //   この端末の中（localStorage `mj-pay-<部屋ID>`）にだけ置き、卓が閲覧のみになったら消す
 
@@ -15,6 +16,18 @@ function payLoad() {
   } catch (e) {
     payState = null;
   }
+  // 前の形（場代込みの金額）で残っている分は、場代を引いて調整用の金額にする
+  if (payState && payState.vals && payState.v !== 2) {
+    const R = settle(S);
+    S.players.forEach((p, i) => {
+      const c = payState.vals[p.id];
+      if (!c || !has(c.v)) return;
+      const a = payVal(c) - R.yenR[i];
+      payState.vals[p.id] = { sign: a < 0 ? -1 : 1, v: a ? String(Math.abs(a)) : "" };
+    });
+    payState.result = null;
+  }
+  if (payState) payState.v = 2;
 }
 function paySave() {
   try {
@@ -33,13 +46,8 @@ function payPurge() {
     }
   } catch (e) {}
 }
-// 場代などの±円を転記
-function payFromFee() {
-  const R = settle(S),
-    vals = {};
-  S.players.forEach((p, i) => (vals[p.id] = { sign: R.yenR[i] < 0 ? -1 : 1, v: R.yenR[i] ? String(Math.abs(R.yenR[i])) : "" }));
-  return vals;
-}
+// 場代などの±円（精算の入力から毎回計算する）
+const payFee = () => settle(S).yenR;
 const payVal = (c) => (c && has(c.v) ? c.sign * num(c.v) : 0);
 function rPay() {
   const wrap = $("#paywrap");
@@ -67,36 +75,57 @@ function rPay() {
   }
   // メンバー（名前・人数）が同じなら作り直さない（ほかの人の更新で画面全体を描き直しても、入力中のカーソルが外れないように）
   const sig = S.players.map((p, i) => p.id + ":" + nm(p, i)).join("|");
-  if (sig === paySig && $("#pay").innerHTML) return;
+  if (sig === paySig && $("#pay").innerHTML) return payFeeUpd(); // 場代の欄だけ最新にする
   paySig = sig;
   const act = document.activeElement,
     focusId = act && act.dataset && act.dataset.pay === "v" ? act.dataset.id : null; // 作り直したあと、入力中の欄にカーソルを戻す
   const vals = payState.vals || {};
   $("#pay").innerHTML = `<div class="rsh">誰が誰に払うかを計算</div>
   <p class="note warn paywarn">⚠ 賭け麻雀（お金を賭けること）は法律で禁止されています。絶対にやめましょう。<br>この計算は、場代などの立替を精算するためのものです。</p>
-  <p class="hint" style="margin:6px 0 0">人ごとに、受け取る額は＋、払う額は−で入れてください（円）。</p>
+  <p class="hint" style="margin:6px 0 0">場代は精算の入力から自動で入ります。ほかに受け取る額は＋、払う額は−で「調整用」に入れてください（円）。</p>
+  <div class="payrow payhd"><span></span><span>場代(円)</span><span>調整用(円)</span></div>
   ${S.players
     .map((p, i) => {
       const c = vals[p.id] || { sign: 1, v: "" };
-      return `<div class="payrow"><span class="nm">${esc(nm(p, i))}</span><button class="sign ${c.sign > 0 ? "p" : "m"}" data-pay="sign" data-id="${p.id}" aria-label="符号を切り替え">${c.sign > 0 ? "＋" : "−"}</button><input class="num" data-pay="v" data-id="${p.id}" value="${esc(c.v)}" inputmode="none" data-calc="signed" placeholder="0" aria-label="${esc(nm(p, i))}の金額"><span>円</span></div>`;
+      return `<div class="payrow"><span class="nm">${esc(nm(p, i))}</span><span class="payfee" id="pf-${p.id}"></span><button class="sign ${c.sign > 0 ? "p" : "m"}" data-pay="sign" data-id="${p.id}" aria-label="符号を切り替え">${c.sign > 0 ? "＋" : "−"}</button><input class="num" data-pay="v" data-id="${p.id}" value="${esc(c.v)}" inputmode="none" data-calc="signed" placeholder="0" aria-label="${esc(nm(p, i))}の調整用の金額"></div>`;
     })
     .join("")}
   <div class="sum" id="paysum"></div>
   <button class="btn pri paycalc" data-pay="calc">精算する</button>
-  <div class="acts paysub"><button class="btn sm" data-pay="fee">場代から転記</button><button class="btn sm" data-pay="reset">リセット</button><button class="btn sm" data-pay="close">閉じる</button></div>
+  <div class="acts paysub"><button class="btn sm" data-pay="reset">調整用をリセット</button><button class="btn sm" data-pay="close">閉じる</button></div>
   <div id="payres"></div>`;
-  paySum();
+  payFeeUpd();
   rPayResult();
   if (focusId) {
     const el = document.querySelector(`[data-pay=v][data-id="${focusId}"]`);
     if (el) el.focus();
   }
 }
+// 場代の欄を最新にする。場代が変わったら出ている精算の結果は消す（古い金額のままにしない）
+function payFeeUpd() {
+  const fee = payFee(),
+    sig = fee.join(",");
+  S.players.forEach((p, i) => {
+    const el = document.getElementById("pf-" + p.id);
+    if (el) el.textContent = fee[i] ? (fee[i] > 0 ? "+" : "−") + Math.abs(fee[i]).toLocaleString("ja-JP") : "0";
+  });
+  if (payState.feeSig !== undefined && payState.feeSig !== sig && payState.result) {
+    payState.result = null;
+    rPayResult();
+  }
+  payState.feeSig = sig;
+  paySave();
+  paySum();
+}
+// 1人ずつの合計（場代＋調整用）
+const payTotals = () => {
+  const fee = payFee();
+  return S.players.map((p, i) => fee[i] + payVal((payState.vals || {})[p.id]));
+};
 function paySum() {
-  const s = S.players.reduce((a, p) => a + payVal((payState.vals || {})[p.id]), 0),
+  const s = payTotals().reduce((a, v) => a + v, 0),
     ok = Math.abs(s) < 0.5;
   const el = $("#paysum");
-  rBd(); // 内訳の調整用(円)も入力に合わせて変える
   if (el) el.innerHTML = `<span>合計</span><b class="${ok ? "ok" : "warn"}">${fyen(s)}${ok ? " ✓" : "（0になるように入れてください）"}</b>`;
   return ok;
 }
@@ -122,17 +151,14 @@ function payCalc() {
     return;
   }
   const ps = S.players,
-    rn = roundNet(
-      ps.map((p) => payVal((payState.vals || {})[p.id])),
-      1,
-    );
+    rn = roundNet(payTotals(), 1);
   payState.result = transfersOf(rn).map(([f, t, m]) => [nm(ps[f], f), nm(ps[t], t), m]);
   paySave();
   rPayResult();
 }
 $("#payopen").addEventListener("click", () => {
   if (!room || ro) return;
-  if (!payState || !payState.vals) payState = { room, vals: payFromFee(), result: null };
+  if (!payState || !payState.vals) payState = { room, v: 2, vals: {}, result: null };
   payState.open = true;
   paySave();
   rPay();
@@ -150,10 +176,6 @@ $("#pay").addEventListener("click", (e) => {
     paySave();
     paySum();
     return rPayResult();
-  }
-  if (a === "fee") {
-    payState.vals = payFromFee();
-    payState.result = null;
   }
   if (a === "reset") {
     payState.vals = {};
