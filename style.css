@@ -893,7 +893,18 @@ main[hidden] {
 }
 .hacts {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
+}
+header h1 {
+  white-space: nowrap;
+}
+/* メイン画面：「ホームに追加」「ガイドモード」「？」が1段に収まるよう少し詰める */
+header .hacts .btn {
+  padding-left: 9px;
+  padding-right: 9px;
+  font-size: 13px;
 }
 #a2hsbtn {
   background: var(--acc2);
@@ -1485,6 +1496,39 @@ body.padopen {
 }
 #cplbl:empty {
   display: none;
+}
+/* キーパッドの見出しの行（どの欄か ＋ 「？」） */
+.cplrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cplrow #cplbl {
+  flex: 1;
+}
+.cphelp {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line, #d9d9de);
+  background: #fff;
+  color: var(--mute);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 0;
+  flex: none;
+}
+/* 上の「？」（ヘッダー・卓のバー）は丸く */
+header .btn.ghelp,
+.roombar .btn.ghelp {
+  min-width: 0;
+  width: 32px;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding: 0;
+  font-weight: 800;
 }
 
 /* 利用ガイドの吹き出し（guide.js）。対象のまわりだけ明るくし、ほかは暗くして押せないようにする */

@@ -99,8 +99,14 @@ document.addEventListener("click", (e) => {
   // 全部の画面をまだ見ていないことにする（卓の中では、メイン画面のガイドは見たことにする）
   guide = { on: true, seen: room ? { home: 1 } : {} };
   guideSave();
-  if (!room) return guideCheck("home");
-  guideCheck(padEl && padScore() ? "pad" : $("#pay") && !$("#pay").hidden ? "pay" : S.mode);
+  guideCheck(guideCur());
+});
+// いま開いている画面のガイドの名前
+const guideCur = () => (!room ? "home" : padEl && padScore() ? "pad" : $("#pay") && !$("#pay").hidden ? "pay" : S.mode);
+// 「？」ボタン：いま開いている画面のガイドだけ、もう一度出す（ガイドモードは変えない）
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".ghelp")) return;
+  guideCheck(guideCur(), true);
 });
 
 // メイン画面を出したとき（sync.js の doRoute から呼ぶ）。このタブで1回だけ聞く
@@ -130,8 +136,10 @@ function guideHome() {
 
 // 画面を開いたときに呼ぶ。ガイドがオンで、その画面がまだなら出す
 let gNow = null; // { name, steps, i }
-function guideCheck(name) {
-  if (!guide.on || guide.seen[name] || gNow || gAsking || !$("#dlg").hidden) return;
+// force：「？」ボタンから。ガイドモードの ON／OFF や見たかどうかに関係なく、その画面のガイドを出す
+function guideCheck(name, force) {
+  if (gNow || gAsking || !$("#dlg").hidden) return;
+  if (!force && (!guide.on || guide.seen[name])) return;
   if (name === "home" ? room : !room || ro) return;
   const g = GUIDES[name],
     steps = (typeof g === "function" ? g() : g || []).filter((t) => {
