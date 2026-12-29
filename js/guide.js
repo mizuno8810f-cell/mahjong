@@ -112,84 +112,82 @@ document.addEventListener("click", (e) => {
 
 // ===== ボタンの長押し（0.5秒）で、そのボタンの説明を出す =====
 // 上から順に探して、最初に当てはまった説明を出す（説明のないボタンは何もしない）
+// 説明の文は、利用ガイド（GUIDES）にあるものはそれを使い回す：G("画面", "ガイドの sel")
+const G = (g, sel) => ({ g, sel });
 const HELP = [
-  // 見出し・ラベル（data-help）
-  ["[data-help=hist]", "変更履歴：この卓の変更の記録です。「この時点に戻す」で、その時刻の内容に戻せます。"],
-  ["[data-help=link]", "開いたリンクの卓：開いたリンク（URL）の卓です。「この卓に入る」で入れます。"],
-  ["[data-help=resume]", "前回の卓：前に入っていた卓です。「続きから開く」で戻れます。"],
-  ["[data-help=create]", "新しい卓を作る：みんなでスコアを入れる卓を新しく作ります。自分で卓を作る人（代表者）が使います。"],
-  ["[data-help=join]", "部屋IDで参加：部屋ID（6桁）を教えてもらったときは、ここに入れて「参加」を押します。"],
-  ["[data-help=rec]", "今までの実績：専用のIDを作成すれば、卓の画面の「📌 実績に記録」で記録した卓の結果（スコア・順位・精算）を、まとめて見られます。"],
-  ["[data-help=a2hs]", "ホーム画面に追加：このアプリをホーム画面に置いて、アプリのようにワンタップで開けるようにします。"],
-  ["[data-help=members]", "メンバー：代表者がメンバーの名前を入れます。人数は右の − ＋ で変えられます（スコア記録と精算で共通）。4麻を5人で交代しながら打つときも、5人にしておけば大丈夫です。"],
-  ["[data-help=rules]", "ルール：終わったときの点数からスコアを自動で計算する機能を使う場合は、代表者がここでルール（何麻か・持ち点・返し・ウマなど）を設定してください。"],
-  ["[data-help=scores]", "スコア記録：1半荘ごとのスコア（例 +22.5）を入れる表です。代表者がまとめて入れなくても、メンバーがそれぞれ自分のスマホで入れられます。スコアの欄をタップすると、専用のキーパッドが開きます。"],
-  ["[data-help=rate]", "レート：スコア1あたりの pt を選びます。"],
-  ["[data-help=final]", "最終スコア：1日の合計スコアです。「スコア記録から取り込む」で入れるか、直接入れます。"],
-  ["[data-help=fee]", "場代：場代の合計と、誰がいくら立て替えたかを入れます。"],
-  ["[data-help=weight]", "負担割合を調整する：途中参加の人や、場代を払わない人がいるときはチェックします。人ごとの割合（半分なら0.5、払わないなら0）で場代を分けられます。"],
-  ["[data-help=extra], [data-help=exon]", "個別費用：フード・ドリンクなど、人ごとにかかった費用を入れます。誰が立て替えたかも選べます。"],
-  ["[data-help=result]", "精算結果：人ごとの pt と、場代などの±円が出ます。"],
   // 上のバー
   [".gtog", "ガイドモード：ON にすると、各画面を開いたときに使い方の説明が出ます。OFF にすると出ません。"],
   [".ghow", "操作方法：わからないボタンの長押しのしかたと、いま開いている画面の使い方を説明します。"],
-  ["#a2hsTop, #a2hsbtn", "ホーム画面に追加：このアプリをホーム画面に置いて、アプリのようにワンタップで開けるようにします。"],
+  ["#a2hsTop, #a2hsbtn, [data-help=a2hs]", G("home", "#a2hsbtn")],
   ["#reset2", "リセット：いま開いているタブ（スコア記録か精算）の入力を消します。消す前に確認が出ます。"],
   ["#linkbtn", "実績に記録：この卓の結果を、自分のIDの「今までの実績」に記録します。自分がどのプレイヤーだったかを選びます。"],
   ["#histbtn", "履歴：この卓の変更の記録です。前の時点の内容に戻すこともできます。"],
-  ["#share", "URLをコピー：この卓のURLをコピーします。メンバーに送ると、開くだけで同じ卓に入れます。"],
+  ["#share", G("games", "#share")],
   ["#leave", "退出：この卓を出て、メイン画面に戻ります。卓の内容は消えません。"],
   ["#histclose", "閉じる：履歴を閉じます。"],
-  ["[data-mode=games]", "スコア記録：1半荘ごとのスコアを記録する画面に切り替えます。"],
-  ["[data-mode=seisan]", "精算：1日の結果と、場代などの精算をする画面に切り替えます。"],
+  ["[data-help=hist]", "変更履歴：この卓の変更の記録です。「この時点に戻す」で、その時刻の内容に戻せます。"],
+  ["[data-mode]", G("games", "#tabs")],
   // メイン画面
-  ["#linkgo", "この卓に入る：開いたリンクの卓に入ります。"],
-  ["#resumeBtn", "続きから開く：前に入っていた卓に戻ります。"],
-  ["#create", "新しい卓を作る：みんなでスコアを入れる卓を新しく作ります。作ったら「URLをコピー」でメンバーに送ります。"],
-  ["#join", "参加：入れた部屋ID（6桁）の卓に入ります。"],
-  ["#recbtn", "今までの実績を見る：専用のIDを作成すれば、記録した卓の結果（スコア・順位・精算）をまとめて見られます。"],
-  ["#applink", "このアプリのリンクをコピー：友達に送ると、このアプリを使ってもらえます。"],
+  ["#linkgo, [data-help=link]", G("home", "#linkcard")],
+  ["#resumeBtn, [data-help=resume]", "前回の卓：前に入っていた卓です。「続きから開く」で戻れます。"],
+  ["#create, [data-help=create]", G("home", "#create")],
+  ["#join, [data-help=join]", G("home", "#joinno")],
+  ["#recbtn, [data-help=rec]", G("home", "#recbtn")],
+  ["#applink", G("home", "#applink")],
   // メンバー
   ["#minus2, #minus", "人数を1人減らします（スコア記録と精算で共通）。"],
   ["#plus2, #plus", "人数を1人増やします（スコア記録と精算で共通）。"],
+  ["[data-help=members]", G("games", "#members2")],
   // スコア記録
-  ["[data-act=gdel]", "半荘の番号：押すと、その半荘を削除します（削除の前に確認が出ます）。"],
-  ["[data-act=gsign]", "＋／−：スコアのプラス・マイナスを切り替えます。"],
-  ["[data-act=gadd]", "半荘を追加：半荘の行を1つ増やします。全員のスコアを入れ終わって合計が0になると、次の行は自動で増えます。"],
-  ["[data-act=gfill]", "最後の人で0に合わせる：まだ入れていない最後の1人のスコアを、合計が0になるように入れます。"],
-  ["[data-tm=rset]", "設定する：点数からスコアを自動で計算するためのルール（持ち点・返し・ウマなど）を設定します。"],
+  ["[data-tm=rset], [data-help=rules]", G("games", "#rulesum")],
   ["[data-tm=rview]", "ルールを見る：設定したルールを確認・変更します。"],
+  ["[data-help=scores]", G("games", "[data-k=gv]")],
+  ["[data-act=gdel]", "半荘の番号：押すと、その半荘を削除します（削除の前に確認が出ます）。"],
+  ["[data-act=gsign], [data-act=sign]", "＋／−：スコアのプラス・マイナスを切り替えます。"],
+  ["[data-act=gadd]", G("games", "[data-act=gadd]")],
+  ["[data-act=gfill], [data-act=fill]", "最後の人で0に合わせる：まだ入れていない最後の1人のスコアを、合計が0になるように入れます。"],
   ["#tool2btn", "その他の便利機能：スコアから点数を逆算して確認したり、点棒の数から点数を数えたりできます。"],
   // キーパッド
-  ["#cpad [data-cp=auto]", "合計を0に（自動）：ほかの人の入力に合わせて、合計が0になるスコアが自動で入ります。1つの半荘で使えるのは1人だけです。四捨五入・五捨六入のルールでは、1位の人が押してください。"],
-  ["#cpad [data-cp=out]", "未参加：その半荘に入っていない人は、ここを押すと「-」になります。"],
-  ["#cpad [data-cp=tool]", "点数⇔スコア：終わったときの点数からスコアを計算できます（スコア→点数で、自分の計算したスコアの検算も可能）。"],
-  ["#cpad [data-cp=ok]", "入れる：打ったスコアを表に入れます。みんなの画面にリアルタイムで反映されます。"],
+  ["#cpad [data-cp=auto]", G("pad", "#cpx [data-cp=auto]")],
+  ["#cpad [data-cp=out]", G("pad", "#cpx [data-cp=out]")],
+  ["#cpad [data-cp=tool]", G("pad", "#cpx [data-cp=tool]")],
+  ["#cpad [data-cp=ok]", G("pad", "#cpad [data-cp=ok]")],
   ["#cpad [data-cp=cancel]", "キャンセル：打った内容を取り消して、キーパッドを閉じます。"],
   ["#cpad [data-cp=bs]", "1文字消します。"],
   ["#cpad [data-cp=c]", "C：打った内容を全部消します。"],
   ["#cpad [data-cp=eq]", "＝：打った式（例 30000−25000）を計算します。"],
   // 精算
-  ["#gimport", "スコア記録から取り込む：スコア記録の合計を、「最終スコア」にまとめて取り込みます。"],
-  ["[data-rate]", "レート：スコア1あたりの pt を選びます。「任意」で自分で決めることもできます。"],
-  ["[data-act=sign]", "＋／−：スコアのプラス・マイナスを切り替えます。"],
-  ["[data-act=fill]", "最後の人で0に合わせる：まだ入れていない最後の1人のスコアを、合計が0になるように入れます。"],
+  ["#gimport", G("seisan", "#gimport")],
+  ["[data-rate], [data-help=rate]", G("seisan", "#custom")],
+  ["[data-help=final]", G("seisan", "#scores")],
+  ["[data-help=fee]", G("seisan", "#fee")],
   ["[data-act=full]", "全額：この人が場代を全額立て替えたことにします。"],
+  ["[data-help=weight]", G("seisan", "#wOn")],
+  ["[data-help=extra], [data-help=exon]", G("seisan", "#exOn")],
   ["[data-act=addi]", "明細を追加：フード・ドリンクなどの個別費用を1行増やします。"],
   ["[data-act=deli]", "この明細を消します。"],
   ["[data-act=bulk]", "全部の明細の立て替えた人を、選んだ人にまとめて変えます。"],
   ["[data-ptunit]", "pt の端数をそろえる単位です。"],
   ["[data-unit]", "円の端数をそろえる単位です。"],
-  ["#payopen", "誰が誰に払うかを計算：誰が誰に何円払うかを計算する画面を開きます。"],
+  ["[data-help=result]", G("seisan", "#transfers")],
+  ["#payopen", G("seisan", "#payopen")],
   ["#copy", "結果をコピー：精算結果を文字でコピーします。LINE などに貼り付けて送れます。"],
   ["#reset", "リセット：精算の入力を消します。消す前に確認が出ます。"],
   // 誰が誰に払うか
   ["[data-pay=sign]", "＋／−：調整用の額の、受け取る（＋）・払う（−）を切り替えます。"],
-  ["[data-pay=calc]", "精算する：誰が誰に何円払うかを出します。"],
+  ["[data-pay=calc]", G("pay", ".paycalc")],
   ["[data-pay=reset]", "調整用をリセット：調整用に入れた額を消します。"],
   ["[data-pay=close]", "閉じる：この画面を閉じます。"],
 ];
-const helpText = (b) => (HELP.find(([sel]) => b.matches(sel)) || [])[1];
+// 押した要素の説明（{ text } か { html }）。ガイドの文を使い回すものは、その吹き出しの中身をそのまま使う
+function helpOf(b) {
+  const h = (HELP.find(([sel]) => b.matches(sel)) || [])[1];
+  if (!h) return null;
+  if (typeof h === "string") return { text: h };
+  const g = GUIDES[h.g],
+    t = (typeof g === "function" ? g() : g).find((x) => x.sel === h.sel);
+  return t ? (t.html ? { html: t.html } : { text: t.text }) : null;
+}
 let hpT = 0,
   hpXY = null,
   hpDone = false;
@@ -199,13 +197,13 @@ document.addEventListener(
     hpDone = false; // 前の長押しのあとの「押した」は、次に触れた時点で無効
     const b = e.target.closest && e.target.closest("button, [data-help]"); // ボタンか、説明のある見出し・ラベル
     if (!b || b.closest("#guide") || gNow || gAsking || !$("#dlg").hidden) return;
-    const t = helpText(b);
+    const t = helpOf(b);
     if (!t) return;
     hpXY = [e.clientX, e.clientY];
     clearTimeout(hpT);
     hpT = setTimeout(() => {
       hpDone = true;
-      gNow = { name: "help", tip: true, steps: [{ el: b, text: t }], i: 0 };
+      gNow = { name: "help", tip: true, steps: [{ el: b, ...t }], i: 0 };
       gShow();
     }, 500);
   },
