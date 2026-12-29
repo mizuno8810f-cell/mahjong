@@ -1529,6 +1529,17 @@ body.padopen {
 #guide .gbub.mid::before {
   display: none;
 }
+#guide .gtx {
+  overflow-y: auto;
+}
+#guide .gtx small {
+  color: #8a8a93;
+}
+/* 場所を指す吹き出しの中の画像は小さめに */
+#guide .gbub:not(.mid) .gtx img {
+  width: 70%;
+  margin: 0 auto 8px;
+}
 #guide .gbub.mid .gtx {
   max-height: calc(100vh - 140px);
   max-height: calc(100dvh - 140px);

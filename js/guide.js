@@ -36,10 +36,17 @@ const GUIDES = {
     { sel: "#share", text: "「URLをコピー」してメンバーに送ると、開くだけで同じ卓に入れます。入力はみんなの画面にすぐ反映されます。" },
   ],
   pad: [
+    {
+      sel: "#cpad .cpe",
+      html: `<p>ここには<b>点数ではなく、スコア</b>を入力してください。</p><p>例：3位・15,000点で終わったとき → <b>−25</b><br><small>（25,000点持ち・30,000点返し・ウマ10-30 の場合）</small></p>`,
+    },
     { sel: "#cpx [data-cp=auto]", text: "合計を0に（自動）：ほかの人の入力に合わせて、合計が0になるスコアが自動で入ります。全員が入れるまでは空欄です。" },
     { sel: "#cpx [data-cp=out]", text: "未参加：その半荘に入っていない人は、ここを押すと「-」になります。" },
-    { sel: "#cpx [data-cp=tool]", text: "点数⇔スコア：終わったときの点数からスコアを計算できます（スコアから点数も）。" },
-    { sel: "#cpad [data-cp=ok]", text: "打ち終わったら「入れる」を押します。" },
+    {
+      sel: "#cpx [data-cp=tool]",
+      html: `<p>点数⇔スコア：終わったときの点数からスコアを計算できます（スコアから点数も）。ルールが設定されていない場合は、初回のみルールの設定が必要です。</p><p>押すと、この画面が開きます。</p><img src="guide/tool.png" alt="点数⇔スコアの画面" width="366" height="612">`,
+    },
+    { sel: "#cpad [data-cp=ok]", text: "打ち終わったら「入れる」を押します。入れたスコアは、みんなの画面にリアルタイムで反映されます。" },
   ],
   seisan: [
     { sel: "#gimport", text: "スコア記録の合計を、下の「最終スコア」にまとめて取り込みます。" },
@@ -166,6 +173,7 @@ function gPlace() {
     m = 6;
   // 場所のない説明（できること・メイン画面）は、画面の真ん中に大きめに出す
   bub.classList.toggle("mid", !el);
+  bub.querySelector(".gtx").style.maxHeight = "";
   if (!el) {
     Object.assign(sp.style, { left: "50%", top: "50%", width: "0px", height: "0px" });
     const bw = Math.min(400, innerWidth - 24);
@@ -176,11 +184,22 @@ function gPlace() {
   const r = el.getBoundingClientRect();
   Object.assign(sp.style, { left: r.left - m + "px", top: r.top - m + "px", width: r.width + m * 2 + "px", height: r.height + m * 2 + "px" });
   const bw = Math.min(320, innerWidth - 24),
-    bh = bub.offsetHeight,
-    below = r.bottom + m + 12 + bh < innerHeight - 8;
+    tx = bub.querySelector(".gtx"),
+    spB = innerHeight - (r.bottom + m + 12) - 8, // 対象の下の空き
+    spA = r.top - m - 12 - 8; // 対象の上の空き
+  bub.style.width = bw + "px";
+  tx.style.maxHeight = "";
+  let bh = bub.offsetHeight;
+  const below = bh <= spB || (bh > spA && spB >= spA);
+  // 入りきらないときは、吹き出しの中だけスクロールする
+  const room2 = below ? spB : spA;
+  if (bh > room2) {
+    tx.style.maxHeight = Math.max(60, room2 - (bh - tx.offsetHeight)) + "px";
+    bh = bub.offsetHeight;
+  }
   const top = below ? r.bottom + m + 12 : Math.max(8, r.top - m - 12 - bh);
   const left = Math.min(innerWidth - bw - 12, Math.max(12, r.left + r.width / 2 - bw / 2));
-  Object.assign(bub.style, { width: bw + "px", left: left + "px", top: top + "px" });
+  Object.assign(bub.style, { left: left + "px", top: top + "px" });
   bub.classList.toggle("up", !below);
   bub.style.setProperty("--ax", Math.min(bw - 20, Math.max(20, r.left + r.width / 2 - left)) + "px");
 }
