@@ -41,6 +41,7 @@ const save = () => {
   } catch (e) {}
   if (room) {
     if (!ro) push();
+    if (typeof presetKeep === "function") presetKeep(); // 過去の設定として覚える（presets.js）
     applyLocks();
     applyRO();
   }

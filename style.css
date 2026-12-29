@@ -1637,9 +1637,9 @@ html.guiding body {
   padding: 8px 0;
 }
 .fbface .btn.on {
-  background: var(--accent-soft, #fff3d6);
-  border-color: var(--accent, #f5a800);
-  box-shadow: 0 0 0 2px var(--accent, #f5a800) inset;
+  background: var(--acc2);
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px var(--acc) inset;
 }
 #fbtext {
   width: 100%;
@@ -1648,7 +1648,9 @@ html.guiding body {
   font-size: 16px;
   padding: 10px;
   border-radius: 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
   resize: vertical;
 }
 /* 卓の上のバーの「☰ メニュー」 */
@@ -1673,8 +1675,8 @@ html.guiding body {
   display: none;
 }
 .roombar .rbmenu .btn {
-  color: var(--ink, #333);
-  border-color: #ddd;
+  color: var(--ink);
+  border-color: var(--line);
   text-align: left;
   justify-content: flex-start;
 }
@@ -1687,4 +1689,42 @@ html.guiding body {
   background: #fff;
   color: var(--acc);
   border-color: #fff;
+}
+/* 過去の設定を引き継ぐ */
+.prlist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.prrow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.prrow span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.prrow b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prrow small {
+  color: var(--mute);
+  font-size: 12px;
+}
+.prwhat .hint {
+  width: 100%;
+}
+.prwhat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
 }

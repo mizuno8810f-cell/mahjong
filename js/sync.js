@@ -898,7 +898,12 @@ setInterval(() => {
   if (room && navigator.onLine && !ro && !sending && Object.keys(pend).length) flush();
 }, 5000);
 let madeRoom = 0;
-$("#create").addEventListener("click", async () => {
+// 「新しい卓を作る」：覚えている過去の設定があれば、引き継ぐかを先に聞く（presets.js）
+$("#create").addEventListener("click", () => {
+  if (typeof prItems === "function" && prItems().length) return openPreset("create");
+  createRoom();
+});
+async function createRoom() {
   if (!sb) return homeMsg("通信ライブラリを読み込めませんでした");
   homeMsg("作成中…");
   // 部屋IDは 100000〜999999 のランダム（重複したら選び直す）
@@ -919,7 +924,7 @@ $("#create").addEventListener("click", async () => {
     if (r.error.code !== "23505") return homeMsg("作成できませんでした：" + r.error.message);
   }
   homeMsg("作成できませんでした。もう一度お試しください");
-});
+}
 const join = () => {
   const v = $("#joinno").value.replace(/\D/g, "");
   if (!+v) return homeMsg("部屋IDを入力してください");

@@ -18,6 +18,7 @@ function rMode() {
   if (r) $("#roomno").textContent = pad(room);
   if (r && typeof guideCheck === "function")
     setTimeout(() => {
+      if (typeof presetAfterCreate === "function") presetAfterCreate(); // 作った直後なら、選んでいた過去の設定を入れる
       guideCheck(S.mode); // 利用ガイド（その画面がまだなら）
       shareTip(); // 作った直後なら「メンバーにURLを送りましょう」
     });
