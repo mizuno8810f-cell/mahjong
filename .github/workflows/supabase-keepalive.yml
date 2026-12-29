@@ -1,5 +1,6 @@
 # 雀帳（麻雀アプリ）の Supabase が、アクセスがないと止まらないようにする。
 # 3日に1回、卓の表（mj_rooms）を1行だけ読む。鍵はアプリ（js/sync.js）に入っている公開用の anon key と同じ。
+# あわせて、閲覧のみになった卓（最後の更新から25時間以上）の「誰が誰に払うか」の調整用の内訳を消す（mj_purge_pay。schema.sql 参照）。
 name: Supabase keepalive
 
 on:
@@ -20,4 +21,12 @@ jobs:
         run: |
           code=$(curl -s -o out.json -w "%{http_code}" "$SB_URL/rest/v1/mj_rooms?select=id&limit=1" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY")
           echo "HTTP $code"; cat out.json; echo
+          test "$code" = 200
+      - name: 閲覧のみになった卓の、誰が誰に払うかの調整用の内訳を消す
+        env:
+          SB_URL: https://atmkflbtpeuyciljwtzp.supabase.co
+          SB_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bWtmbGJ0cGV1eWNpbGp3dHpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTYyMTQsImV4cCI6MjEwMzU3MjIxNH0.2c2uf-MqsUIzDZh3hzGPIBGWeChCuE6tsoMaKHYqmIY
+        run: |
+          code=$(curl -s -o out.json -w "%{http_code}" -X POST "$SB_URL/rest/v1/rpc/mj_purge_pay" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" -H "Content-Type: application/json" -d '{}')
+          echo "HTTP $code（消した行の数）"; cat out.json; echo
           test "$code" = 200
