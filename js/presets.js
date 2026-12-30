@@ -35,6 +35,9 @@ const prDate = (t) => {
   const d = new Date(t);
   return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
+// 今の卓にスコアが入っているか（スコア記録か、精算の最終スコア）。入っていれば、メンバーは引き継げない
+// （人数や並びが変わると、入っているスコアが別の人のものになったり、消えたりするため）
+const prScored = () => S.games.some((g) => !rowSt(g).none) || S.players.some((p) => has(p.score));
 let prMode = "create"; // create：新しい卓を作るとき／room：今の卓に引き継ぐとき
 let prPending = null; // 作った卓に入ったら引き継ぐもの
 // 一覧（今の卓は出さない）
@@ -42,7 +45,8 @@ const prItems = () => prList.filter((x) => !room || x.room !== room);
 function openPreset(mode) {
   prMode = mode;
   const L = prItems();
-  const create = mode === "create";
+  const create = mode === "create",
+    lockM = !create && prScored();
   $("#prb").innerHTML = `<h2>${create ? "新しい卓を作る" : "過去の設定を引き継ぐ"}<button class="btn sm" data-pr="close">閉じる</button></h2>
   <p class="hint" style="margin:0 0 8px">${
     L.length
@@ -55,9 +59,10 @@ function openPreset(mode) {
           (x, i) => `<label class="prrow"><input type="radio" name="pr" value="${i}"${i ? "" : " checked"}><span><b>${esc(prNames(x))}</b><small>${prDate(x.t)} ／ ${x.names.length}人 ／ ${prRate(x)} ／ ${x.rules ? "ルールあり" : "ルールなし"}</small></span></label>`,
         ).join("")}</div>
   <div class="prwhat"><span class="hint">引き継ぐもの</span>
-    <label><input type="checkbox" data-pw="m" checked> メンバー（名前・人数）</label>
+    <label${lockM ? ' class="off"' : ""}><input type="checkbox" data-pw="m"${lockM ? " disabled" : " checked"}> メンバー（名前・人数）</label>
     <label><input type="checkbox" data-pw="r" checked> ルール</label>
     <label><input type="checkbox" data-pw="t" checked> レート</label>
+    ${lockM ? '<span class="hint">この卓にはスコアが入っているため、メンバーは引き継げません（ルール・レートは引き継げます）。</span>' : ""}
   </div>`
       : ""
   }
@@ -67,6 +72,7 @@ function openPreset(mode) {
 }
 // 選んだ卓の設定を、今の S に入れる
 function prApply(x, w) {
+  if (w.m && room && madeRoom !== room && prScored()) w.m = false; // 念のため（スコアが入った卓では、メンバーは引き継がない）
   if (w.m) {
     const n = Math.max(2, x.names.length);
     while (S.players.length < n) S.players.push(mkP());

@@ -1728,3 +1728,6 @@ html.guiding body {
   gap: 6px 14px;
   align-items: center;
 }
+.prwhat label.off {
+  opacity: 0.45;
+}
